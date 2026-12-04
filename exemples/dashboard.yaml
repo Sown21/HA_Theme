@@ -21,7 +21,7 @@
 # Plan (x mesurés depuis le bord gauche de la grille ; écarts 10 px ; 3 colonnes de 410 px,
 # chacune coupable en 2 x 200 px) :
 #   x    0-410 : météo, tempo | demain | production solaire,
-#                jours restants, extracteur, réserve lumières (à droite et dessous)
+#                jours restants, lumières (9 pièces + tout éteindre)
 #   x  420-830 : caméras (1 grande + 5 miniatures), 2 aspirateurs, tous les volets,
 #                sélecteur de volet + le volet choisi
 #   x  840-1250: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
@@ -34,8 +34,8 @@
 # climate.heatpump / climate.hvac (5 splits + radiateur -> 2 entités demo réutilisées ;
 # climate.ecobee écartée : ne sait pas chauffer et affichait des valeurs négatives)
 
-# Modèles de custom:button-card (HACS), utilisés par les cards "Toute la maison"
-# et "Tous les volets".
+# Modèles de custom:button-card (HACS), utilisés par les cards "Toute la maison",
+# "Tous les volets" et "Lumières".
 button_card_templates:
   # Liste des splits + mode global de la maison (calculé à chaque changement)
   clim_splits:
@@ -129,6 +129,88 @@ button_card_templates:
     template:
       - volets
       - bouton_verre
+
+  # Liste des lumières + état global (calculé à chaque changement)
+  lumieres:
+    variables:
+      # Dans la vraie maison : les 9 lumières (light.xxx ou switch.xxx, selon les modules
+      # installés par l'électricien). Demo : 6 lumières, certaines réutilisées.
+      lumieres:
+        - light.entrance_color_white_lights
+        - light.living_room_rgbww_lights
+        - light.ceiling_lights
+        - light.kitchen_lights
+        - light.office_rgbw_lights
+        - light.bed_light
+      allumees: |
+        [[[ return variables.lumieres.filter(e => states[e] && states[e].state === 'on').length; ]]]
+      mode: "[[[ return variables.allumees ? 'allume' : 'eteint'; ]]]"
+      couleur_mode: |
+        [[[ return variables.allumees ? 'var(--theme-yellow)' : 'var(--secondary-text-color)'; ]]]
+
+  # Bouton "Tout éteindre" de la card Lumières (s'allume en gris quand tout est éteint)
+  lumiere_tout:
+    template:
+      - lumieres
+      - bouton_verre
+
+  # Bouton d'une pièce : appui = allumer / éteindre, appui long = luminosité (si variateur).
+  # Éteint : verre neutre ; allumé : jaune chaud qui rayonne.
+  lumiere_bouton:
+    icon: mdi:lightbulb
+    show_state: false
+    show_label: true
+    label: |
+      [[[ if (!entity || entity.state !== 'on') return 'Éteint';
+          const b = entity.attributes.brightness;
+          return b ? `${Math.round(b / 2.55)} %` : 'Allumé'; ]]]
+    tap_action:
+      action: toggle
+    hold_action:
+      action: more-info
+    styles:
+      card:
+        - height: 58px
+        - padding: 0 10px
+        - border-radius: 12px
+        - background: |
+            [[[ return entity && entity.state === 'on'
+                  ? 'linear-gradient(180deg, color-mix(in srgb, var(--theme-yellow) 30%, transparent), color-mix(in srgb, var(--theme-yellow) 10%, transparent))'
+                  : 'linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03))'; ]]]
+        - border: |
+            [[[ return entity && entity.state === 'on'
+                  ? '1px solid color-mix(in srgb, var(--theme-yellow) 50%, transparent)'
+                  : '1px solid rgba(255, 255, 255, 0.06)'; ]]]
+        - box-shadow: |
+            [[[ return entity && entity.state === 'on'
+                  ? '0 0 14px color-mix(in srgb, var(--theme-yellow) 22%, transparent)' : 'none'; ]]]
+        - transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease
+      grid:
+        - grid-template-areas: '"i n" "i l"'
+        - grid-template-columns: 22px minmax(0, 1fr)
+        - grid-template-rows: 1fr 1fr
+        - column-gap: 8px
+      img_cell:
+        - justify-self: start
+        - width: 22px
+      icon:
+        - width: 20px
+        - color: |
+            [[[ return entity && entity.state === 'on'
+                  ? 'var(--theme-yellow)' : 'var(--secondary-text-color)'; ]]]
+      name:
+        - justify-self: start
+        - align-self: end
+        - font-size: 13px
+        - font-weight: 500
+        - max-width: 100%
+        - overflow: hidden
+        - text-overflow: ellipsis
+      label:
+        - justify-self: start
+        - align-self: start
+        - font-size: 11px
+        - color: var(--secondary-text-color)
 
 title: Maison
 views:
@@ -573,19 +655,155 @@ views:
             eco: [height: 42px, overflow: visible]
             eteindre: [height: 42px, overflow: visible]
 
-      # ===================== Maison : extracteur (colonne 1) =====================
-      - type: tile
-        entity: switch.extracteur_3
-        name: Extracteur
-        vertical: true
+      # ===================== Lumières (colonne 1, sous Tempo) =====================
+      # Une card (410 x 290) : un bouton par pièce, toujours visible (pas de liste déroulante).
+      # Appui = allumer / éteindre ; appui long = luminosité (si variateur).
+      # Marche avec des light.xxx comme des switch.xxx (modules au tableau ou derrière
+      # les interrupteurs) : mettre les vraies entités ici ET dans le modèle "lumieres".
+      # TEST : 6 lumières demo, certaines réutilisées.
+      - type: custom:button-card
+        template: lumieres
+        name: Lumières
+        icon: mdi:lightbulb-group
+        show_state: false
+        show_label: true
+        label: |
+          [[[ const n = variables.allumees;
+              return n ? `${n} allumée${n > 1 ? 's' : ''}` : 'Tout éteint'; ]]]
+        tap_action:
+          action: none
         view_layout:
-          grid-column: 1 / span 20
-          grid-row: 51 / span 13
-        card_mod:
-          class: prise
+          grid-column: 1 / span 41
+          grid-row: 51 / span 29
+        custom_fields:
+          tout:
+            card:
+              type: custom:button-card
+              template: lumiere_tout
+              icon: mdi:lightbulb-group-off
+              variables:
+                cible: eteint
+                couleur: var(--secondary-text-color)
+              styles:
+                card:
+                  - height: 40px
+              # homeassistant.turn_off : éteint aussi bien des light.xxx que des switch.xxx
+              tap_action:
+                action: perform-action
+                perform_action: homeassistant.turn_off
+                target:
+                  entity_id:
+                    - light.entrance_color_white_lights
+                    - light.living_room_rgbww_lights
+                    - light.ceiling_lights
+                    - light.kitchen_lights
+                    - light.office_rgbw_lights
+                    - light.bed_light
+          p1:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.entrance_color_white_lights
+              name: Entrée
+          p2:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.living_room_rgbww_lights
+              name: Salon
+          p3:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.ceiling_lights
+              name: Séjour
+          p4:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.kitchen_lights
+              name: Cuisine
+          p5:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.office_rgbw_lights
+              name: Bureau
+          p6:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.ceiling_lights   # TEST : réutilisée
+              name: SdB
+          p7:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.bed_light
+              name: Ch. B+B
+          p8:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.bed_light   # TEST : réutilisée
+              name: Ch. Cats
+          p9:
+            card:
+              type: custom:button-card
+              template: lumiere_bouton
+              entity: light.bed_light   # TEST : réutilisée
+              name: Ch. Zephyr
+        styles:
+          card:
+            - height: 278px
+            # (pas de "width" : button-card réduirait alors la card à son contenu)
+            - padding: 12px
+            - box-sizing: border-box
+            - cursor: default
+            # lueur chaude depuis le haut quand des lumières sont allumées
+            - background: |
+                [[[ const f = Math.min(6 + variables.allumees * 3, 20);
+                    return variables.allumees
+                      ? `linear-gradient(to bottom, color-mix(in srgb, var(--theme-yellow) ${f}%, transparent), transparent 70%), var(--ha-card-background)`
+                      : 'var(--ha-card-background)'; ]]]
+            - border-color: |
+                [[[ return variables.allumees
+                      ? 'color-mix(in srgb, var(--theme-yellow) 35%, transparent)'
+                      : 'var(--ha-card-border-color)'; ]]]
+          grid:
+            - grid-template-areas: '"n n tout" "l l tout" ". . ." "p1 p2 p3" "p4 p5 p6" "p7 p8 p9"'
+            - grid-template-columns: repeat(3, minmax(0, 1fr))
+            - grid-template-rows: 20px 16px 4px 1fr 1fr 1fr
+            - column-gap: 8px
+            - row-gap: 8px
+          img_cell:
+            - grid-area: 1 / 1 / 3 / 2
+            - justify-self: start
+            - align-self: center
+            - width: 36px
+            - height: 36px
+            - margin-left: -2px
+            - border-radius: 50%
+            - background: '[[[ return `color-mix(in srgb, ${variables.couleur_mode} 20%, transparent)` ]]]'
+          icon:
+            - width: 20px
+            - color: '[[[ return variables.couleur_mode ]]]'
+          name:
+            - justify-self: start
+            - padding-left: 44px
+            - font-size: 14px
+            - font-weight: 500
+          label:
+            - justify-self: start
+            - padding-left: 44px
+            - font-size: 12px
+            - color: var(--secondary-text-color)
+            # colle la ligne d'état au nom (annule l'écart de 8 px entre les lignes)
+            - margin-top: -8px
+          custom_fields:
+            tout:
+              - align-self: center
 
-      # Réserve lumières : à droite de l'extracteur (x 210-410, y 500-630)
-      # et dessous (x 0-410, y 640-790).
 
       # ===================== Sécurité : caméras (colonne du milieu) =====================
       # Advanced Camera Card (HACS, "Advanced Camera Card") : la caméra choisie en grand
