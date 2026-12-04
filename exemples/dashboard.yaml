@@ -20,7 +20,7 @@
 # centrée -> 15 px de marge à gauche et à droite.
 # Plan (x mesurés depuis le bord gauche de la grille ; écarts 10 px ; 3 colonnes de 410 px,
 # chacune coupable en 2 x 200 px) :
-#   x    0-410 : météo, tempo | demain (+ 2 cases libres de 100 x 100 à droite),
+#   x    0-410 : météo, tempo | demain | production solaire,
 #                jours restants, solaire, extracteur | volet
 #   x  420-830 : caméras (1 grande + 5 miniatures), 2 aspirateurs, réserve volets / lumières (y 450-790)
 #   x  840-1250: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
@@ -152,6 +152,55 @@ views:
           style: |
             ha-tile-icon { display: none; }
 
+      # Production solaire en direct, à droite de Demain (x 220-410, y 250-350).
+      # Mini-graphique comme "Maison" (valeur en haut, courbe dessous),
+      # couleurs du graphique Solaire (classe solaire).
+      - type: custom:mini-graph-card
+        name: Production
+        icon: mdi:solar-power-variant
+        entities:
+          - entity: sensor.prise_panneaux_solaire_power
+        hours_to_show: 24
+        points_per_hour: 4
+        line_width: 2
+        font_size: 70
+        # proportions de la courbe : 500 x 108 = 180 x 39 px (place sous la valeur, moins 10 px en bas)
+        height: 108
+        animate: true
+        lower_bound: 0
+        upper_bound: 1500
+        line_color: "#ffce00"
+        show:
+          name: false
+          icon: true
+          state: true
+          legend: false
+          labels: false
+          points: false
+          fill: fade
+        view_layout:
+          grid-column: 23 / span 19
+          grid-row: 26 / span 10
+        card_mod:
+          class: solaire
+          # Petite card : icône + valeur sur une ligne en haut, la courbe prend tout le reste
+          # (même principe que la card Maison, écrit ici pour ne pas dépendre du thème).
+          style: |
+            ha-card {
+              display: grid !important;
+              grid-template-columns: minmax(0, 1fr) auto;
+              grid-template-rows: auto minmax(0, 1fr);
+              padding: 6px 0 0 !important;
+            }
+            .header, .states { align-self: center; padding-top: 0 !important; padding-bottom: 0 !important; margin: 0 !important; }
+            .header { grid-area: 1 / 1; padding-left: 12px !important; }
+            .states { grid-area: 1 / 2; padding-right: 12px !important; }
+            /* courbe sous la valeur, décollée de 10 px du bord bas */
+            .graph { grid-area: 2 / 1 / 3 / 3; justify-content: flex-end; padding-bottom: 10px !important; }
+            .graph__container { height: auto !important; flex: 0 0 auto !important; }
+            .graph__container__svg { height: auto !important; flex: 1 1 auto !important; width: 100%; }
+            .graph__container__svg svg { width: 100% !important; height: auto !important; display: block; }
+
       - type: custom:bar-card
         height: 5px
         direction: right
@@ -227,8 +276,8 @@ views:
         points_per_hour: 2
         line_width: 2
         font_size: 70
-        # proportions de la courbe : 500 x 80 = 400 x 64 px, la place libre dans la card
-        height: 80
+        # proportions de la courbe : 500 x 68 = 400 x 54 px (place sous la valeur, moins 10 px en bas)
+        height: 68
         animate: true
         show:
           name: true
@@ -255,6 +304,9 @@ views:
           grid-row: 2 / span 14
         card_mod:
           class: climat
+          # courbe décollée de 10 px du bord bas
+          style: |
+            .graph { padding-bottom: 10px !important; }
 
       # ===================== Chauffage / clim : 5 splits + radiateur =====================
       # Tuiles 200 x 130 px, 2 par ligne (x 840 et x 1050), lignes y 160 / 300 / 440.
@@ -537,8 +589,7 @@ views:
           grid-row: 67 / span 13
         card_mod:
           class: volet
-      # Réserve volets / lumières : sous les aspirateurs (x 420-830, y 450-790)
-      # et 2 cases de 100 x 100 à droite de Demain (x 220-410, y 250-350).
+      # Réserve volets / lumières : sous les aspirateurs (x 420-830, y 450-790).
 
       # ===================== Sécurité : caméras (colonne du milieu) =====================
       # Advanced Camera Card (HACS, "Advanced Camera Card") : la caméra choisie en grand
