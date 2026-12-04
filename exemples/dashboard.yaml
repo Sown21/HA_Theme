@@ -16,12 +16,75 @@
 # Espace entre deux cards : laisser 1 case vide (10 px) entre elles.
 # Écran : tablette Nexus 10 en kiosk, 1280 x 800 px -> 128 cases de large, 80 de haut.
 # Plan (marges 20 px, écarts 20 px, 3 zones de 400 px) :
-#   x 20-420  : tempo | demain, jours restants, solaire, extracteur | volet
-#   x 440-840 : météo, aspirateur, carte
-#   x 860-1260: climat, chauffage, caméra salon, caméra garage
-# Tout tient dans 800 px de haut (dernière card : y 390 + 380 = 770 px).
+#   x 20-420  : météo, solaire, extracteur | volet
+#   x 440-840 : tempo, jours restants, aspirateur, caméra salon, caméra garage
+#   x 860-1260: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
+# Tout tient dans 800 px de haut (dernières cards : y 590 + 180 et y 640 + 130 = 770 px).
 # Pas de responsive : le téléphone aura sa propre vue (plus tard).
-# Entités demo (à remplacer dans la future maison) : cover.living_room_window, climate.heatpump
+# Chauffage prévu : splits + radiateur Atlantic (probablement Cozytouch -> intégration Overkiz).
+# Entités demo (à remplacer dans la future maison) : cover.living_room_window,
+# climate.heatpump / climate.hvac (5 splits + radiateur -> 2 entités demo réutilisées ;
+# climate.ecobee écartée : ne sait pas chauffer et affichait des valeurs négatives)
+
+# Modèles de custom:button-card (HACS), utilisés par la card "Toute la maison".
+button_card_templates:
+  # Liste des splits + mode global de la maison (calculé à chaque changement)
+  clim_splits:
+    variables:
+      # Dans la vraie maison : les 5 splits + le radiateur (demo : 2 entités)
+      splits:
+        - climate.heatpump
+        - climate.hvac
+      # Mode global : "eteindre" si tout est éteint, "froid" / "chaud" si tous
+      # les splits allumés sont dans ce mode, "eco" = chaud à 17 °C ou moins
+      # (17,5 : marge pour les splits en °F, 17 °C -> 63 °F -> 17,2 °C).
+      mode: |
+        [[[
+          const s = variables.splits.map(e => states[e])
+            .filter(x => x && x.state !== 'unavailable');
+          const on = s.filter(x => x.state !== 'off');
+          if (!on.length) return 'eteindre';
+          if (on.every(x => x.state === 'cool')) return 'froid';
+          if (on.every(x => x.state === 'heat'))
+            return on.every(x => Number(x.attributes.temperature) <= 17.5) ? 'eco' : 'chaud';
+          return '';
+        ]]]
+      # Couleur du mode global, comme les tuiles chauffage
+      # (orange chaud, cyan froid, vert éco, gris éteint ou mixte)
+      couleur_mode: |
+        [[[ return { chaud: 'var(--theme-orange)', froid: 'var(--theme-cyan)',
+                     eco: 'var(--theme-green)' }[variables.mode]
+                   || 'var(--secondary-text-color)'; ]]]
+
+  # Un bouton du contrôle global, sobre comme les + / - des tuiles :
+  # - au repos : verre dépoli neutre (léger dégradé blanc), icône grise ;
+  # - mode actif : dégradé de sa couleur, fine bordure et icône colorées.
+  clim_bouton:
+    template: clim_splits
+    show_name: false
+    variables:
+      cible: ''
+      couleur: var(--primary-text-color)
+    styles:
+      card:
+        - height: 42px
+        - padding: 0
+        - border-radius: 12px
+        - box-shadow: none
+        - background: |
+            [[[ const c = variables.couleur;
+                return variables.mode === variables.cible
+                  ? `linear-gradient(180deg, color-mix(in srgb, ${c} 38%, transparent), color-mix(in srgb, ${c} 16%, transparent))`
+                  : 'linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03))'; ]]]
+        - border: |
+            [[[ return variables.mode === variables.cible
+                  ? `1px solid color-mix(in srgb, ${variables.couleur} 55%, transparent)`
+                  : '1px solid rgba(255, 255, 255, 0.06)'; ]]]
+      icon:
+        - width: 18px
+        - color: |
+            [[[ return variables.mode === variables.cible
+                  ? variables.couleur : 'var(--secondary-text-color)'; ]]]
 
 title: Maison
 views:
@@ -36,6 +99,12 @@ views:
       grid-gap: 0
       padding: 0
       margin: 0
+      # Grille centrée : même marge à gauche et à droite, quelle que soit la
+      # largeur de l'écran (sur la tablette 1280 px : 20 px de chaque côté).
+      # "safe" : si l'écran est plus étroit, on ne rogne pas le bord gauche.
+      # (layout-card ne transmet que grid-*, place-items et place-content :
+      #  place-content = vertical "start" + horizontal "safe center")
+      place-content: start safe center
     cards:
 
       # ===================== Météo (colonnes 9-16) =====================
@@ -45,7 +114,7 @@ views:
         show_forecast: true
         forecast_type: daily
         view_layout:
-          grid-column: 2 / span 40
+          grid-column: 3 / span 40
           grid-row: 2 / span 23
         card_mod:
           class: meteo
@@ -142,16 +211,18 @@ views:
         name: Maison
         icon: mdi:thermometer
         entities:
-          - entity: sensor.temperature_maison_temperature
+          - entity: sensor.detecteur_fumee_sejour_temperature
             name: Température
-          - entity: sensor.temperature_maison_humidite
-            name: Humidité
-            show_graph: false
-            show_state: true
+          # - entity: sensor.temperature_maison_humidite
+          #   name: Humidité
+          #   show_graph: false
+          #   show_state: true
         hours_to_show: 24
         points_per_hour: 2
         line_width: 2
         font_size: 70
+        # proportions de la courbe : 500 x 100 = 390 x 78 px, la place libre dans la card
+        height: 100
         animate: true
         show:
           name: true
@@ -174,11 +245,14 @@ views:
             color: '#ef4444'
         color_thresholds_transition: smooth
         view_layout:
-          grid-column: 88 / span 40
-          grid-row: 3 / span 20
+          grid-column: 87 / span 40
+          grid-row: 3 / span 15
         card_mod:
           class: climat
 
+      # ===================== Chauffage / clim : 5 splits + radiateur =====================
+      # Tuiles 190 x 130 px, 2 par ligne (x 860 et x 1070), lignes y 190 / 340 / 490.
+      # + / - : consigne. Appui sur la tuile : mode (chaud / froid / off), ventilation…
       - type: tile
         entity: climate.heatpump
         name: Salon
@@ -187,10 +261,253 @@ views:
           - type: target-temperature
         view_layout:
           grid-column: 87 / span 19
-          grid-row: 25 / span 13
+          grid-row: 20 / span 13
         card_mod:
           class: chauffage
-      # Futur : autre pièce à côté -> grid-column: 87 / span 19, grid-row: 25 / span 13
+
+      - type: tile
+        entity: climate.hvac
+        name: Séjour
+        features_position: bottom
+        features:
+          - type: target-temperature
+        view_layout:
+          grid-column: 108 / span 19
+          grid-row: 20 / span 13
+        card_mod:
+          class: chauffage
+
+      - type: tile
+        entity: climate.hvac
+        name: Ch. B+B
+        features_position: bottom
+        features:
+          - type: target-temperature
+        view_layout:
+          grid-column: 87 / span 19
+          grid-row: 35 / span 13
+        card_mod:
+          class: chauffage
+
+      - type: tile
+        entity: climate.heatpump
+        name: Ch. Zéphyr
+        features_position: bottom
+        features:
+          - type: target-temperature
+        view_layout:
+          grid-column: 108 / span 19
+          grid-row: 35 / span 13
+        card_mod:
+          class: chauffage
+
+      - type: tile
+        entity: climate.hvac
+        name: Bureau
+        features_position: bottom
+        features:
+          - type: target-temperature
+        view_layout:
+          grid-column: 87 / span 19
+          grid-row: 50 / span 13
+        card_mod:
+          class: chauffage
+
+      # Radiateur (chambre à préciser). Demo : climate.heatpump (chauffe seulement,
+      # comme un radiateur). Vrai radiateur Atlantic : préréglages confort / éco /
+      # hors-gel, déjà colorés par le thème (éco et hors-gel en vert).
+      - type: tile
+        entity: climate.heatpump
+        name: Radiateur
+        features_position: bottom
+        features:
+          - type: target-temperature
+        view_layout:
+          grid-column: 108 / span 19
+          grid-row: 50 / span 13
+        card_mod:
+          class: chauffage
+
+      # ----- Contrôle global : agit sur TOUS les splits d'un coup -----
+      # custom:button-card (HACS) habillé comme une tuile chauffage : sa couleur
+      # suit le mode global (orange chaud, cyan froid, vert éco, gris éteint/mixte),
+      # fond teinté + bordure de cette couleur, pastille d'icône, titre centré
+      # dans l'espace du haut, 4 boutons de 42 px comme les + / - des splits.
+      # Éco = chauffage à 17 °C (à adapter selon la marque des splits : preset "eco"…)
+      # Dans la vraie maison : la liste des 5 splits + le radiateur dans le modèle
+      # clim_splits (en haut du fichier) ET dans chaque bouton (target).
+      # Pleine largeur (400 x 130 px). Taille réelle de la card : 392 x 118 px
+      # (marges de layout-card : 4 px gauche / droite / haut, 8 px bas).
+      - type: custom:button-card
+        template: clim_splits
+        name: Toute la maison
+        icon: mdi:home-thermometer
+        show_state: false
+        show_label: true
+        # Ligne d'état : combien de splits chauffent / refroidissent
+        label: |
+          [[[
+            const s = variables.splits.map(e => states[e]).filter(Boolean);
+            if (s.every(x => x.state === 'off')) return 'Tout éteint';
+            // on ne compte que ce qui colle au mode du split (un split en mode
+            // chaud qui dirait "cooling" est ignoré, comme dans la démo HA)
+            const ch = s.filter(x => x.attributes.hvac_action === 'heating'
+              && ['heat', 'heat_cool', 'auto'].includes(x.state)).length;
+            const fr = s.filter(x => x.attributes.hvac_action === 'cooling'
+              && ['cool', 'heat_cool', 'auto'].includes(x.state)).length;
+            const p = [];
+            // texte court quand les deux à la fois, pour tenir sur une ligne
+            if (ch) p.push(fr ? `${ch} chauffe` : `${ch} en chauffe`);
+            if (fr) p.push(ch ? `${fr} clim` : `${fr} en clim`);
+            return p.length ? p.join(' · ') : 'En veille';
+          ]]]
+        tap_action:
+          action: none
+        view_layout:
+          grid-column: 87 / span 40
+          grid-row: 65 / span 13
+        custom_fields:
+          chaud:
+            card:
+              type: custom:button-card
+              template: clim_bouton
+              icon: mdi:fire
+              variables:
+                cible: chaud
+                couleur: var(--theme-orange)
+              # Chaud = chauffage à la consigne confort (20 °C). Sans remettre la
+              # consigne, un appui après Éco laisserait 17 °C -> la card resterait en Éco.
+              tap_action:
+                action: perform-action
+                perform_action: climate.set_temperature
+                data:
+                  hvac_mode: heat
+                  temperature: 20
+                target:
+                  entity_id:
+                    - climate.heatpump
+                    - climate.hvac
+          froid:
+            card:
+              type: custom:button-card
+              template: clim_bouton
+              icon: mdi:snowflake
+              variables:
+                cible: froid
+                couleur: var(--theme-cyan)
+              # Froid = clim partout. Un split qui ne sait pas refroidir est éteint
+              # (sinon il resterait en chauffe et la card serait en "mélange").
+              tap_action:
+                action: multi-actions
+                actions:
+                  - action: perform-action
+                    perform_action: climate.set_hvac_mode
+                    data:
+                      hvac_mode: cool
+                    target:
+                      # TEST demo : seul climate.hvac sait refroidir.
+                      # Vraie maison : les 5 splits ici, et supprimer l'action suivante.
+                      entity_id:
+                        - climate.hvac
+                  - action: perform-action
+                    perform_action: climate.turn_off
+                    target:
+                      # TEST demo : heatpump ne sait que chauffer -> éteinte.
+                      entity_id:
+                        - climate.heatpump
+          eco:
+            card:
+              type: custom:button-card
+              template: clim_bouton
+              icon: mdi:leaf
+              variables:
+                cible: eco
+                couleur: var(--theme-green)
+              tap_action:
+                action: perform-action
+                perform_action: climate.set_temperature
+                data:
+                  hvac_mode: heat
+                  temperature: 17
+                target:
+                  entity_id:
+                    - climate.heatpump
+                    - climate.hvac
+          eteindre:
+            card:
+              type: custom:button-card
+              template: clim_bouton
+              icon: mdi:power
+              variables:
+                cible: eteindre
+                couleur: var(--secondary-text-color)
+              tap_action:
+                action: perform-action
+                perform_action: climate.turn_off
+                target:
+                  entity_id:
+                    - climate.heatpump
+                    - climate.hvac
+        styles:
+          card:
+            - height: 118px
+            # (pas de "width" : button-card réduirait alors la card à son contenu)
+            - padding: 0 12px 12px
+            - box-sizing: border-box
+            - cursor: default
+            # fond + bordure teintés comme les tuiles chauffage
+            # (la chaleur part du bas, le froid du haut)
+            - background: |
+                [[[
+                  const c = variables.couleur_mode;
+                  const fort = variables.mode && variables.mode !== 'eteindre' ? 15 : 0;
+                  const sens = variables.mode === 'froid' ? 'to bottom' : 'to top';
+                  return `linear-gradient(${sens}, color-mix(in srgb, ${c} ${fort}%, transparent), transparent 75%), var(--ha-card-background)`;
+                ]]]
+            - border-color: |
+                [[[ return variables.mode && variables.mode !== 'eteindre'
+                      ? `color-mix(in srgb, ${variables.couleur_mode} 40%, transparent)`
+                      : 'var(--ha-card-border-color)'; ]]]
+          grid:
+            # titre centré dans l'espace au-dessus des boutons, comme une tuile
+            # (nom et état sur toute la largeur, décalés de la place de la pastille)
+            - grid-template-areas: '". . . ." "n n n n" "l l l l" ". . . ." "chaud froid eco eteindre"'
+            - grid-template-columns: repeat(4, minmax(0, 1fr))
+            - grid-template-rows: 1fr 20px 16px 1fr 42px
+            - column-gap: 8px
+            - row-gap: 0
+          img_cell:
+            # pastille sur les lignes du nom et de l'état, 1re colonne
+            - grid-area: 2 / 1 / 4 / 2
+            - justify-self: start
+            - align-self: center
+            - width: 36px
+            - height: 36px
+            - margin-left: -2px
+            - border-radius: 50%
+            - background: '[[[ return `color-mix(in srgb, ${variables.couleur_mode} 20%, transparent)` ]]]'
+          icon:
+            - width: 20px
+            - color: '[[[ return variables.couleur_mode ]]]'
+          name:
+            - justify-self: start
+            - padding-left: 44px
+            - font-size: 14px
+            - font-weight: 500
+            - line-height: 20px
+            - letter-spacing: 0.1px
+          label:
+            - justify-self: start
+            - padding-left: 44px
+            - font-size: 12px
+            - line-height: 16px
+            - color: var(--primary-text-color)
+            - opacity: 0.7
+          custom_fields:
+            chaud: [height: 42px, overflow: visible]
+            froid: [height: 42px, overflow: visible]
+            eco: [height: 42px, overflow: visible]
+            eteindre: [height: 42px, overflow: visible]
 
       # ===================== Maison (colonnes 1-8) =====================
       - type: tile
@@ -216,7 +533,7 @@ views:
           class: volet
       # Futur : lumières en dessous -> grid-row: 52 / span 13, class: lumiere
 
-      # ===================== Sécurité (zone droite, sous le chauffage) =====================
+      # ===================== Sécurité (zone centrale, sous l'aspirateur) =====================
       # Caméras UniFi Protect, flux en direct.
       # aspect_ratio 20x9 = 400 x 180 px : l'image est recadrée pour remplir la card.
       - type: picture-entity
@@ -226,7 +543,7 @@ views:
         show_name: false
         show_state: false
         view_layout:
-          grid-column: 87 / span 40
+          grid-column: 45 / span 40
           grid-row: 40 / span 18
 
       - type: picture-entity
@@ -236,7 +553,7 @@ views:
         show_name: false
         show_state: false
         view_layout:
-          grid-column: 87 / span 40
+          grid-column: 45 / span 40
           grid-row: 60 / span 18
 
       # ===================== Ménage (colonnes 17-24) =====================
@@ -256,15 +573,3 @@ views:
           grid-row: 25 / span 13
         card_mod:
           class: aspirateur
-
-      - type: picture-entity
-        entity: camera.dreamebot_d10_plus_map
-        name: Carte
-        show_name: true
-        show_state: false
-        camera_view: live
-        view_layout:
-          grid-column: 45 / span 40
-          grid-row: 40 / span 38
-        card_mod:
-          class: aspirateur-carte

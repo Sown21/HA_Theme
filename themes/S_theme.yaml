@@ -285,6 +285,45 @@ S_theme:
       opacity: 1;
     }
 
+    /* ===== Climat : en-tête compact =====
+       Nom (+ icône) et température sur UNE seule ligne, en haut :
+       tout le reste de la hauteur va à la courbe. */
+    :host(.climat) ha-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    :host(.climat) .header {
+      grid-area: 1 / 1;
+      align-self: center;
+    }
+    :host(.climat) .states {
+      grid-area: 1 / 2;
+      align-self: center;
+      padding-left: 12px;
+    }
+    :host(.climat) .graph {
+      grid-area: 2 / 1 / 3 / 3;
+      justify-content: flex-end;
+    }
+    /* La courbe garde ses proportions (500 x "height" de la card) : si la
+       case est moins haute, elle rétrécit et se centre. On impose donc la
+       pleine largeur ; la hauteur suit (un éventuel surplus est rogné en bas). */
+    :host(.climat) .graph__container {
+      height: auto;
+      flex: 0 0 auto;
+    }
+    :host(.climat) .graph__container__svg {
+      height: auto;
+      flex: 1 1 auto;
+      width: 100%;
+    }
+    :host(.climat) .graph__container__svg svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
     /* ===== Climat : couleur selon la température ===== */
     {% set temp = states(ent1) | float(none) if ent1 else none %}
     :host(.climat) ha-card {
@@ -1061,8 +1100,21 @@ S_theme:
     {% if ch_ok and ch_action is none %}
       {% set ch_actuelle = state_attr(config.entity, 'current_temperature')|float(none) %}
       {% set ch_consigne = state_attr(config.entity, 'temperature')|float(none) %}
-      {% if etat in ['heat', 'heat_cool', 'auto'] and ch_actuelle is not none and ch_consigne is not none and ch_actuelle < ch_consigne %}
-        {% set ch_action = 'heating' %}
+      {# En mode auto (chaud + froid), la consigne est une plage mini / maxi #}
+      {% set ch_mini = state_attr(config.entity, 'target_temp_low')|float(none) %}
+      {% set ch_maxi = state_attr(config.entity, 'target_temp_high')|float(none) %}
+      {% if ch_actuelle is not none %}
+        {% if etat in ['heat_cool', 'auto'] and ch_mini is not none and ch_maxi is not none %}
+          {% if ch_actuelle < ch_mini %}
+            {% set ch_action = 'heating' %}
+          {% elif ch_actuelle > ch_maxi %}
+            {% set ch_action = 'cooling' %}
+          {% endif %}
+        {% elif etat in ['heat', 'heat_cool', 'auto'] and ch_consigne is not none and ch_actuelle < ch_consigne %}
+          {% set ch_action = 'heating' %}
+        {% elif etat == 'cool' and ch_consigne is not none and ch_actuelle > ch_consigne %}
+          {% set ch_action = 'cooling' %}
+        {% endif %}
       {% endif %}
     {% endif %}
     {% if etat == 'off' %}                                       {% set ch_mode = 'off' %}
