@@ -37,7 +37,7 @@ card_mod:
 | `prise` | tile (switch) | lueur jaune quand allumé |
 | `tempo` | tile (couleur Tempo) | teinte Bleu / Blanc / Rouge |
 | `tempo-jours` | bar-card | barres arrondies animées |
-| `climat` | mini-graph-card | teinte selon la température |
+| `climat` | mini-graph-card | teinte selon la température, nom et valeur sur une ligne, courbe pleine largeur |
 | `solaire` | mini-graph-card | intensité selon la production |
 | `meteo` | weather-forecast | animation réaliste selon la météo (voir [détail](#animations-météo)) |
 | `aspirateur` | tile (vacuum) | couleur + animation selon l'état |
@@ -46,6 +46,34 @@ card_mod:
 | `chauffage` | tile (climate) | air chaud qui monte quand ça chauffe, éco vert, clim givrée |
 
 Des exemples complets sont dans le dossier [`exemples/`](exemples/).
+
+## Dashboard d'exemple
+
+[`exemples/dashboard.yaml`](exemples/dashboard.yaml) : une seule page pour
+tablette (1280 × 800), en 3 colonnes. Météo, Tempo, production solaire,
+lumières, caméras, aspirateurs, volets, climat et chauffage / clim.
+
+À coller dans : tableau de bord → ⋮ → **Modifier** → ⋮ → **Éditeur de
+configuration brute** (remplace tout).
+
+Cards à installer en plus (HACS) :
+
+- [layout-card](https://github.com/thomasloven/lovelace-layout-card) :
+  placement des cards au pixel
+- [button-card](https://github.com/custom-cards/button-card) : contrôles
+  « Toute la maison », « Tous les volets », « Lumières »
+- [mini-graph-card](https://github.com/kalkih/mini-graph-card) et
+  [bar-card](https://github.com/custom-cards/bar-card) : graphiques et jours
+  Tempo
+- [Advanced Camera Card](https://github.com/dermotduffy/advanced-camera-card) :
+  caméras (une en grand + miniatures, défilement automatique)
+
+Pour piloter un seul volet : créer une liste déroulante (*Paramètres →
+Appareils et services → Entrées*) nommée « Volet choisi », avec les options
+indiquées en commentaire dans le fichier.
+
+Les entités du fichier sont celles de la démo Home Assistant (marquées
+`TEST`) : remplacez-les par les vôtres.
 
 ## Animations météo
 
