@@ -66,9 +66,10 @@ La classe `meteo` choisit l'animation selon l'état de l'entité `weather` :
 | `snowy` / `snowy-rainy` | flocons ❄ qui tombent en se balançant |
 
 **Gel** : Home Assistant n'a pas d'état « gel ». Il est déduit de l'attribut
-`temperature` de l'entité (≤ 0 °C, ou ≤ 32 °F). Par temps sec, le givre
-remplace l'animation : teinte cyan, givre dans les coins et cristaux ❄ figés
-qui scintillent. Sous la pluie ou la neige, seul un bord givré s'ajoute.
+`temperature` de l'entité (≤ 0 °C, ou ≤ 32 °F). Le givre se superpose à
+l'animation de la météo, quelle qu'elle soit (soleil, nuages, brouillard, vent,
+pluie, neige, orage…) : bordure cyan, bord givré qui respire et amas de
+cristaux ❄ qui scintillent dans deux coins opposés.
 
 Les animations respectent le réglage système « réduire les animations ».
 

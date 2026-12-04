@@ -360,14 +360,11 @@ S_theme:
     {% set meteo_temp = state_attr(config.entity, 'temperature')|float(none) if meteo_est_weather else none %}
     {% set meteo_seuil_gel = 32 if meteo_est_weather and state_attr(config.entity, 'temperature_unit') == '°F' else 0 %}
     {% set meteo_gel = meteo_temp is not none and meteo_temp <= meteo_seuil_gel %}
-    {# Par temps sec, le gel REMPLACE l'animation (halo, nuages, vent).
-       Pluie / neige / orage gardent la leur ; pluie et neige reçoivent
-       en plus le bord givré. #}
-    {% set meteo_givre = meteo_gel and meteo in ['sunny', 'clear-night', 'partlycloudy', 'cloudy', 'fog', 'windy', 'windy-variant'] %}
+    {# Le gel S'AJOUTE à l'animation de la météo (il ne la remplace pas) :
+       le givre est posé dans le FOND de la card (coins + cristaux), ce qui
+       laisse ::before et ::after libres pour soleil, nuages, pluie, etc. #}
     :host(.meteo) ha-card {
-      {% if meteo_givre %}
-        --meteo-color: var(--theme-cyan);
-      {% elif meteo == 'sunny' %}
+      {% if meteo == 'sunny' %}
         --meteo-color: var(--theme-yellow);
       {% elif meteo == 'clear-night' %}
         --meteo-color: var(--theme-purple);
@@ -389,20 +386,39 @@ S_theme:
          "petit" = arrière-plan. (%23 = "#" encodé pour les <use>) */
       --meteo-flocon-gros: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><defs><path id='b' d='M0-9V9M-2.5-6.5 0-4.5 2.5-6.5M-2.5 6.5 0 4.5 2.5 6.5'/><g id='f'><use href='%23b'/><use href='%23b' transform='rotate(60)'/><use href='%23b' transform='rotate(120)'/></g></defs><g fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round'><use href='%23f' transform='translate(25 20) scale(0.9)' opacity='0.95'/><use href='%23f' transform='translate(85 60) scale(0.7)' opacity='0.8'/><use href='%23f' transform='translate(40 95) scale(0.8)' opacity='0.9'/></g></svg>");
       --meteo-flocon-petit: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'><defs><path id='b' d='M0-9V9M-2.5-6.5 0-4.5 2.5-6.5M-2.5 6.5 0 4.5 2.5 6.5'/><g id='f'><use href='%23b'/><use href='%23b' transform='rotate(60)'/><use href='%23b' transform='rotate(120)'/></g></defs><g fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round'><use href='%23f' transform='translate(65 15) scale(0.45)' opacity='0.6'/><use href='%23f' transform='translate(15 50) scale(0.5)' opacity='0.7'/><use href='%23f' transform='translate(70 75) scale(0.4)' opacity='0.55'/></g></svg>");
+      {% if meteo_gel %}
+      /* Gel : amas de cristaux pour le coin haut-droit (a) et le coin
+         bas-gauche (b). Chaque cristal scintille à son rythme (animation
+         SMIL interne au SVG) ; lueur cyan = #22d3ee (--theme-cyan). */
+      --meteo-givre-a: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'><defs><path id='b' d='M0-9V9M-2.5-6.5 0-4.5 2.5-6.5M-2.5 6.5 0 4.5 2.5 6.5'/><g id='f'><use href='%23b'/><use href='%23b' transform='rotate(60)'/><use href='%23b' transform='rotate(120)'/></g><filter id='l' x='-0.2' y='-0.2' width='1.4' height='1.4'><feDropShadow dx='0' dy='0' stdDeviation='1.2' flood-color='%2322d3ee'/></filter></defs><g fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round' filter='url(%23l)'><use href='%23f' transform='translate(189 15) rotate(4) scale(1.00)' opacity='0.87'><animate attributeName='opacity' values='0.3;0.3;0.87;0.3;0.3' keyTimes='0;0.4;0.5;0.6;1' dur='8.7s' begin='-6.9s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(157 62) rotate(58) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='9.5s' begin='-1.9s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(199 1) rotate(52) scale(1.14)' opacity='0.94'><animate attributeName='opacity' values='0.33;0.33;0.94;0.33;0.33' keyTimes='0;0.4;0.5;0.6;1' dur='6.4s' begin='-2.6s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(138 36) rotate(37) scale(0.79)' opacity='0.76'><animate attributeName='opacity' values='0.27;0.27;0.76;0.27;0.27' keyTimes='0;0.4;0.5;0.6;1' dur='9.8s' begin='-2.0s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(97 64) rotate(14) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='8.0s' begin='-5.8s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(156 40) rotate(4) scale(0.71)' opacity='0.72'><animate attributeName='opacity' values='0.25;0.25;0.72;0.25;0.25' keyTimes='0;0.4;0.5;0.6;1' dur='10.9s' begin='-8.6s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(122 50) rotate(11) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='7.8s' begin='-1.5s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(167 12) rotate(31) scale(0.93)' opacity='0.83'><animate attributeName='opacity' values='0.29;0.29;0.83;0.29;0.29' keyTimes='0;0.4;0.5;0.6;1' dur='8.6s' begin='-3.0s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(128 95) rotate(22) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='9.9s' begin='-7.2s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(95 43) rotate(26) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='7.1s' begin='-6.9s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(78 66) rotate(14) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='5.5s' begin='-0.6s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(181 30) rotate(41) scale(0.81)' opacity='0.77'><animate attributeName='opacity' values='0.27;0.27;0.77;0.27;0.27' keyTimes='0;0.4;0.5;0.6;1' dur='7.8s' begin='-2.6s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(151 23) rotate(14) scale(0.82)' opacity='0.78'><animate attributeName='opacity' values='0.27;0.27;0.78;0.27;0.27' keyTimes='0;0.4;0.5;0.6;1' dur='7.9s' begin='-7.8s' repeatCount='indefinite'/></use></g></svg>");
+      --meteo-givre-b: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'><defs><path id='b' d='M0-9V9M-2.5-6.5 0-4.5 2.5-6.5M-2.5 6.5 0 4.5 2.5 6.5'/><g id='f'><use href='%23b'/><use href='%23b' transform='rotate(60)'/><use href='%23b' transform='rotate(120)'/></g><filter id='l' x='-0.2' y='-0.2' width='1.4' height='1.4'><feDropShadow dx='0' dy='0' stdDeviation='1.2' flood-color='%2322d3ee'/></filter></defs><g fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round' filter='url(%23l)'><use href='%23f' transform='translate(14 146) rotate(45) scale(1.07)' opacity='0.91'><animate attributeName='opacity' values='0.32;0.32;0.91;0.32;0.32' keyTimes='0;0.4;0.5;0.6;1' dur='8.0s' begin='-6.9s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(31 137) rotate(31) scale(0.85)' opacity='0.79'><animate attributeName='opacity' values='0.28;0.28;0.79;0.28;0.28' keyTimes='0;0.4;0.5;0.6;1' dur='10.9s' begin='-8.5s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(43 109) rotate(1) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='8.7s' begin='-7.2s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(60 107) rotate(58) scale(0.64)' opacity='0.68'><animate attributeName='opacity' values='0.24;0.24;0.68;0.24;0.24' keyTimes='0;0.4;0.5;0.6;1' dur='10.9s' begin='-3.0s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(54 63) rotate(24) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='10.0s' begin='-2.7s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(19 115) rotate(9) scale(0.81)' opacity='0.77'><animate attributeName='opacity' values='0.27;0.27;0.77;0.27;0.27' keyTimes='0;0.4;0.5;0.6;1' dur='11.0s' begin='-7.0s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(103 61) rotate(56) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='6.5s' begin='-1.6s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(94 94) rotate(58) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='6.5s' begin='-3.3s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(91 126) rotate(1) scale(0.63)' opacity='0.68'><animate attributeName='opacity' values='0.24;0.24;0.68;0.24;0.24' keyTimes='0;0.4;0.5;0.6;1' dur='7.7s' begin='-1.8s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(74 71) rotate(7) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='9.9s' begin='-5.2s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(67 89) rotate(12) scale(0.58)' opacity='0.65'><animate attributeName='opacity' values='0.23;0.23;0.65;0.23;0.23' keyTimes='0;0.4;0.5;0.6;1' dur='6.2s' begin='-3.1s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(101 112) rotate(31) scale(0.50)' opacity='0.61'><animate attributeName='opacity' values='0.21;0.21;0.61;0.21;0.21' keyTimes='0;0.4;0.5;0.6;1' dur='5.6s' begin='-0.6s' repeatCount='indefinite'/></use><use href='%23f' transform='translate(51 129) rotate(4) scale(0.83)' opacity='0.78'><animate attributeName='opacity' values='0.27;0.27;0.78;0.27;0.27' keyTimes='0;0.4;0.5;0.6;1' dur='5.5s' begin='-0.9s' repeatCount='indefinite'/></use></g></svg>");
+      {% endif %}
       position: relative;
       isolation: isolate;
       overflow: hidden;
+      /* ha-card a par défaut "transition: all 0.3s" : quand le fond change
+         (apparition du gel), les calques glissaient jusqu'à leur place.
+         On ne garde que la bordure (et l'effet au toucher). */
+      transition: border-color 0.6s ease, scale 0.2s ease-out;
+      {% if meteo_gel %}
+      border-color: color-mix(in srgb, var(--theme-cyan) 45%, transparent);
+      {% else %}
       border-color: color-mix(in srgb, var(--meteo-color) 40%, transparent);
+      {% endif %}
       /* Teinte météo posée par-dessus le dégradé de base de la card.
          (::before reste ainsi libre pour l'éclair) */
       background:
-        {% if meteo_givre %}
-        /* Gel : givre qui a pris dans les coins, comme sur une vitre */
-        radial-gradient(ellipse 45% 55% at 0% 0%,
+        {% if meteo_gel %}
+        /* Gel : amas de cristaux de glace (❄) qui scintillent, pris dans
+           2 coins opposés (le centre reste lisible), + voile de givre */
+        var(--meteo-givre-a) right top / 200px 150px no-repeat,
+        var(--meteo-givre-b) left bottom / 200px 150px no-repeat,
+        radial-gradient(ellipse 45% 55% at 100% 0%,
           color-mix(in srgb, white 22%, transparent), transparent 70%),
-        radial-gradient(ellipse 40% 50% at 100% 100%,
+        radial-gradient(ellipse 40% 50% at 0% 100%,
           color-mix(in srgb, var(--theme-cyan) 20%, transparent), transparent 70%),
-        {% elif meteo == 'fog' %}
+        {% endif %}
+        {% if meteo == 'fog' %}
         /* Brouillard : voile laiteux, plus épais vers le bas */
         linear-gradient(to bottom,
           rgba(200, 210, 225, 0.06),
@@ -483,15 +499,16 @@ S_theme:
        - 1re salve (30-34 %) : grand éclair, double flash ;
        - long silence ;
        - 2e salve (78-81 %) : petit éclair (ou flash lointain sous la pluie).
-       Flash légèrement bleuté. */
+       Flash légèrement bleuté.
+       2e ombre = bord givré s'il gèle (--meteo-givre-bord), sinon rien. */
     @keyframes meteo-flash {
       0%, 29.9%, 31.5%, 32.5%, 34%, 77.9%, 79.2%, 79.8%, 81%, 100% {
-        box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0);
+        box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0), var(--meteo-givre-bord, 0 0 transparent);
       }
-      30.5% { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.28); }
-      33%   { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.18); }
-      78.5% { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.16); }
-      80.3% { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.10); }
+      30.5% { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.28), var(--meteo-givre-bord, 0 0 transparent); }
+      33%   { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.18), var(--meteo-givre-bord, 0 0 transparent); }
+      78.5% { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.16), var(--meteo-givre-bord, 0 0 transparent); }
+      80.3% { box-shadow: inset 0 0 0 999px rgba(220, 225, 255, 0.10), var(--meteo-givre-bord, 0 0 transparent); }
     }
     /* Grand éclair : se dessine de haut en bas (30-30.8 %),
        faiblit, se rallume avec le 2e flash (33 %), puis disparaît. */
@@ -516,49 +533,13 @@ S_theme:
       0%, 100% { box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.12); }
       50%      { box-shadow: inset 0 0 28px color-mix(in srgb, var(--theme-cyan) 35%, transparent); }
     }
-    /* Cristaux figés qui scintillent : éclat bref, puis long repos */
-    @keyframes meteo-cristaux {
-      0%, 100% { opacity: 0.3; }
-      40%      { opacity: 0.45; }
-      50%      { opacity: 1; }
-      60%      { opacity: 0.45; }
-    }
 
     {# Nuages en SVG, partagés par le couvert et le vent avec nuages
        (bosses arrondies + dessous ombré). #}
     {% set meteo_nuages_loin %}url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 460 120'><g fill='white' opacity='0.1'><circle cx='110' cy='45' r='35.2'/><circle cx='71.6' cy='57.8' r='25.6'/><circle cx='150' cy='54.6' r='28.8'/><circle cx='39.6' cy='70.6' r='17.6'/><circle cx='182' cy='69' r='19.2'/><ellipse cx='110' cy='73.8' rx='89.6' ry='17.6'/></g><ellipse cx='110' cy='80.2' rx='80' ry='12.8' fill='%230b1120' opacity='0.15'/><g fill='white' opacity='0.08'><circle cx='340' cy='30' r='28.6'/><circle cx='308.8' cy='40.4' r='20.8'/><circle cx='372.5' cy='37.8' r='23.4'/><circle cx='282.8' cy='50.8' r='14.3'/><circle cx='398.5' cy='49.5' r='15.6'/><ellipse cx='340' cy='53.4' rx='72.8' ry='14.3'/></g><ellipse cx='340' cy='58.6' rx='65' ry='10.4' fill='%230b1120' opacity='0.12'/></svg>"){% endset %}
     {% set meteo_nuages_proches %}url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 110'><g fill='white' opacity='0.2'><circle cx='80' cy='40' r='22'/><circle cx='56' cy='48' r='16'/><circle cx='105' cy='46' r='18'/><circle cx='36' cy='56' r='11'/><circle cx='125' cy='55' r='12'/><ellipse cx='80' cy='58' rx='56' ry='11'/></g><ellipse cx='80' cy='62' rx='50' ry='8' fill='%230b1120' opacity='0.25'/><g fill='white' opacity='0.16'><circle cx='240' cy='62' r='16.5'/><circle cx='222' cy='68' r='12'/><circle cx='258.75' cy='66.5' r='13.5'/><circle cx='207' cy='74' r='8.25'/><circle cx='273.75' cy='73.25' r='9'/><ellipse cx='240' cy='75.5' rx='42' ry='8.25'/></g><ellipse cx='240' cy='78.5' rx='37.5' ry='6' fill='%230b1120' opacity='0.2'/></svg>"){% endset %}
 
-    {% if meteo_givre %}
-    /* Gel par temps sec : cristaux de glace (❄) FIGÉS sur les bords,
-       comme du givre sur une vitre. Ils ne bougent pas : ils scintillent.
-       2 couches qui s'allument en décalé (durées différentes) :
-       ::before = gros cristaux, ::after = petits cristaux */
-    :host(.meteo) ha-card::before,
-    :host(.meteo) ha-card::after {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      pointer-events: none;
-      inset: 0;
-      background-repeat: repeat;
-      filter: drop-shadow(0 0 2px var(--theme-cyan));
-      /* le givre prend par les bords : centre dégagé */
-      -webkit-mask-image: radial-gradient(ellipse at center, transparent 40%, black 90%);
-      mask-image: radial-gradient(ellipse at center, transparent 40%, black 90%);
-    }
-    :host(.meteo) ha-card::before {
-      background-image: var(--meteo-flocon-gros);
-      background-size: 120px 120px;
-      animation: meteo-cristaux 10s ease-in-out infinite;
-    }
-    :host(.meteo) ha-card::after {
-      background-image: var(--meteo-flocon-petit);
-      background-size: 90px 90px;
-      background-position: 45px 30px;  /* entre les gros cristaux */
-      animation: meteo-cristaux 7.5s ease-in-out infinite -3s;
-    }
-    {% elif meteo in ['sunny', 'partlycloudy'] %}
+    {% if meteo in ['sunny', 'partlycloudy'] %}
     /* Soleil : disque lumineux dans le coin, rayons qui tournent très
        lentement ("rotate") et halo qui respire ("scale") : 2 propriétés
        distinctes, donc 2 animations indépendantes. */
@@ -884,10 +865,25 @@ S_theme:
       animation: meteo-bolt-2 13s linear infinite;
     }
     {% endif %}
-    {% elif meteo_gel %}
-    /* Gel (sec, pluie verglaçante ou neige) : bord givré qui respire */
+    {% endif %}
+
+    {% if meteo_gel %}
+    /* Gel, quel que soit le temps : bord givré.
+       - par défaut il respire (animation meteo-givre) ;
+       - pendant un orage, ha-card sert déjà au flash : le bord givré
+         y est alors ajouté en 2e ombre, fixe (--meteo-givre-bord). */
     :host(.meteo) ha-card {
+      --meteo-givre-bord: inset 0 0 22px color-mix(in srgb, var(--theme-cyan) 30%, transparent);
+      {% if meteo not in ['lightning', 'lightning-rainy'] %}
       animation: meteo-givre 5s ease-in-out infinite;
+      {% endif %}
+    }
+    @media (prefers-reduced-motion: reduce) {
+      /* SMIL ne s'arrête pas via CSS : cristaux de givre immobiles */
+      :host(.meteo) ha-card {
+        --meteo-givre-a: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'><defs><path id='b' d='M0-9V9M-2.5-6.5 0-4.5 2.5-6.5M-2.5 6.5 0 4.5 2.5 6.5'/><g id='f'><use href='%23b'/><use href='%23b' transform='rotate(60)'/><use href='%23b' transform='rotate(120)'/></g><filter id='l' x='-0.2' y='-0.2' width='1.4' height='1.4'><feDropShadow dx='0' dy='0' stdDeviation='1.2' flood-color='%2322d3ee'/></filter></defs><g fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round' filter='url(%23l)'><use href='%23f' transform='translate(189 15) rotate(4) scale(1.00)' opacity='0.87'></use><use href='%23f' transform='translate(157 62) rotate(58) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(199 1) rotate(52) scale(1.14)' opacity='0.94'></use><use href='%23f' transform='translate(138 36) rotate(37) scale(0.79)' opacity='0.76'></use><use href='%23f' transform='translate(97 64) rotate(14) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(156 40) rotate(4) scale(0.71)' opacity='0.72'></use><use href='%23f' transform='translate(122 50) rotate(11) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(167 12) rotate(31) scale(0.93)' opacity='0.83'></use><use href='%23f' transform='translate(128 95) rotate(22) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(95 43) rotate(26) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(78 66) rotate(14) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(181 30) rotate(41) scale(0.81)' opacity='0.77'></use><use href='%23f' transform='translate(151 23) rotate(14) scale(0.82)' opacity='0.78'></use></g></svg>");
+        --meteo-givre-b: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'><defs><path id='b' d='M0-9V9M-2.5-6.5 0-4.5 2.5-6.5M-2.5 6.5 0 4.5 2.5 6.5'/><g id='f'><use href='%23b'/><use href='%23b' transform='rotate(60)'/><use href='%23b' transform='rotate(120)'/></g><filter id='l' x='-0.2' y='-0.2' width='1.4' height='1.4'><feDropShadow dx='0' dy='0' stdDeviation='1.2' flood-color='%2322d3ee'/></filter></defs><g fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round' filter='url(%23l)'><use href='%23f' transform='translate(14 146) rotate(45) scale(1.07)' opacity='0.91'></use><use href='%23f' transform='translate(31 137) rotate(31) scale(0.85)' opacity='0.79'></use><use href='%23f' transform='translate(43 109) rotate(1) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(60 107) rotate(58) scale(0.64)' opacity='0.68'></use><use href='%23f' transform='translate(54 63) rotate(24) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(19 115) rotate(9) scale(0.81)' opacity='0.77'></use><use href='%23f' transform='translate(103 61) rotate(56) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(94 94) rotate(58) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(91 126) rotate(1) scale(0.63)' opacity='0.68'></use><use href='%23f' transform='translate(74 71) rotate(7) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(67 89) rotate(12) scale(0.58)' opacity='0.65'></use><use href='%23f' transform='translate(101 112) rotate(31) scale(0.50)' opacity='0.61'></use><use href='%23f' transform='translate(51 129) rotate(4) scale(0.83)' opacity='0.78'></use></g></svg>");
+      }
     }
     {% endif %}
 
