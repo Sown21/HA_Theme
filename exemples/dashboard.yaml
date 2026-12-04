@@ -21,7 +21,7 @@
 # Plan (x mesurés depuis le bord gauche de la grille ; écarts 10 px ; 3 colonnes de 410 px,
 # chacune coupable en 2 x 200 px) :
 #   x    0-410 : météo, tempo | demain | production solaire,
-#                jours restants, solaire, extracteur | volet
+#                jours restants, extracteur | volet, réserve volets / lumières (y 640-790)
 #   x  420-830 : caméras (1 grande + 5 miniatures), 2 aspirateurs, réserve volets / lumières (y 450-790)
 #   x  840-1250: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
 # Repères : colonnes 1 / 22 (col. 1), 43 / 64 (col. 2), 85 / 106 (col. 3) ; span 41 = 410 px,
@@ -125,7 +125,7 @@ views:
         card_mod:
           class: meteo
 
-      # ===================== Énergie : tempo, jours restants, solaire (colonne 1) =====================
+      # ===================== Énergie : tempo, production solaire, jours restants (colonne 1) =====================
       - type: tile
         entity: sensor.rte_tempo_couleur_actuelle
         name: Aujourd'hui<
@@ -228,38 +228,6 @@ views:
           grid-row: 37 / span 13
         card_mod:
           class: tempo-jours
-
-      - type: custom:mini-graph-card
-        name: Solaire
-        icon: mdi:solar-power-variant
-        entities:
-          - entity: sensor.panneaux_solaire_puissance
-            name: Puissance
-          - entity: sensor.total_production_euro
-            name: Total
-            show_graph: false
-            show_state: true
-        hours_to_show: 24
-        points_per_hour: 4
-        line_width: 2
-        font_size: 70
-        animate: true
-        lower_bound: 0
-        upper_bound: 1500
-        line_color: "#ffce00"
-        show:
-          name: true
-          icon: true
-          state: true
-          legend: false
-          labels: false
-          points: false
-          fill: fade
-        view_layout:
-          grid-column: 1 / span 41
-          grid-row: 51 / span 15
-        card_mod:
-          class: solaire
 
       # ===================== Climat (colonne 3) =====================
       - type: custom:mini-graph-card
@@ -574,7 +542,7 @@ views:
         vertical: true
         view_layout:
           grid-column: 1 / span 20
-          grid-row: 67 / span 13
+          grid-row: 51 / span 13
         card_mod:
           class: prise
 
@@ -586,10 +554,11 @@ views:
           - type: cover-open-close
         view_layout:
           grid-column: 22 / span 20
-          grid-row: 67 / span 13
+          grid-row: 51 / span 13
         card_mod:
           class: volet
-      # Réserve volets / lumières : sous les aspirateurs (x 420-830, y 450-790).
+      # Réserve volets / lumières : sous l'extracteur (x 0-410, y 640-790)
+      # et sous les aspirateurs (x 420-830, y 450-790).
 
       # ===================== Sécurité : caméras (colonne du milieu) =====================
       # Advanced Camera Card (HACS, "Advanced Camera Card") : la caméra choisie en grand
