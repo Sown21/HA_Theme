@@ -21,18 +21,21 @@
 # Plan (x mesurés depuis le bord gauche de la grille ; écarts 10 px ; 3 colonnes de 410 px,
 # chacune coupable en 2 x 200 px) :
 #   x    0-410 : météo, tempo | demain | production solaire,
-#                jours restants, extracteur | volet, réserve volets / lumières (y 640-790)
-#   x  420-830 : caméras (1 grande + 5 miniatures), 2 aspirateurs, réserve volets / lumières (y 450-790)
+#                jours restants, extracteur, réserve lumières (à droite et dessous)
+#   x  420-830 : caméras (1 grande + 5 miniatures), 2 aspirateurs, tous les volets,
+#                sélecteur de volet + le volet choisi
 #   x  840-1250: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
 # Repères : colonnes 1 / 22 (col. 1), 43 / 64 (col. 2), 85 / 106 (col. 3) ; span 41 = 410 px,
 # span 20 = 200 px. Lignes : y = (ligne - 1) x 10.
 # Pas de responsive : le téléphone aura sa propre vue (plus tard).
 # Chauffage prévu : splits + radiateur Atlantic (probablement Cozytouch -> intégration Overkiz).
-# Entités demo (à remplacer dans la future maison) : cover.living_room_window,
+# Entités demo (à remplacer dans la future maison) : cover.living_room_window / hall_window
+# (8 volets -> 2 entités demo réutilisées),
 # climate.heatpump / climate.hvac (5 splits + radiateur -> 2 entités demo réutilisées ;
 # climate.ecobee écartée : ne sait pas chauffer et affichait des valeurs négatives)
 
-# Modèles de custom:button-card (HACS), utilisés par la card "Toute la maison".
+# Modèles de custom:button-card (HACS), utilisés par les cards "Toute la maison"
+# et "Tous les volets".
 button_card_templates:
   # Liste des splits + mode global de la maison (calculé à chaque changement)
   clim_splits:
@@ -62,11 +65,11 @@ button_card_templates:
                      eco: 'var(--theme-green)' }[variables.mode]
                    || 'var(--secondary-text-color)'; ]]]
 
-  # Un bouton du contrôle global, sobre comme les + / - des tuiles :
+  # Un bouton de contrôle global (chauffage, volets), sobre comme les + / - des tuiles :
   # - au repos : verre dépoli neutre (léger dégradé blanc), icône grise ;
-  # - mode actif : dégradé de sa couleur, fine bordure et icône colorées.
-  clim_bouton:
-    template: clim_splits
+  # - mode actif (variables.mode = variables.cible) : dégradé de sa couleur,
+  #   fine bordure et icône colorées.
+  bouton_verre:
     show_name: false
     variables:
       cible: ''
@@ -91,6 +94,41 @@ button_card_templates:
         - color: |
             [[[ return variables.mode === variables.cible
                   ? variables.couleur : 'var(--secondary-text-color)'; ]]]
+
+  # Bouton du contrôle global du chauffage
+  clim_bouton:
+    template:
+      - clim_splits
+      - bouton_verre
+
+  # Liste des volets + état global (calculé à chaque changement)
+  volets:
+    variables:
+      # Dans la vraie maison : les 8 volets (demo : 2 entités avec position ; kitchen_window
+      # écartée : sans position, elle passe d'un coup de fermé à ouvert)
+      volets:
+        - cover.living_room_window
+        - cover.hall_window
+      # "mouvement" si un volet bouge, "ferme" / "ouvert" si tous le sont
+      mode: |
+        [[[
+          const v = variables.volets.map(e => states[e])
+            .filter(x => x && !['unavailable', 'unknown'].includes(x.state));
+          if (v.some(x => ['opening', 'closing'].includes(x.state))) return 'mouvement';
+          if (v.length && v.every(x => x.state === 'closed')) return 'ferme';
+          if (v.length && v.every(x => x.state === 'open')) return 'ouvert';
+          return '';
+        ]]]
+      # Couleurs des tuiles volet du thème : bleu ouvert, cyan en mouvement, gris fermé
+      couleur_mode: |
+        [[[ return { ouvert: 'var(--theme-blue)', mouvement: 'var(--theme-cyan)' }[variables.mode]
+                   || 'var(--secondary-text-color)'; ]]]
+
+  # Bouton du contrôle global des volets
+  volet_bouton:
+    template:
+      - volets
+      - bouton_verre
 
 title: Maison
 views:
@@ -535,7 +573,7 @@ views:
             eco: [height: 42px, overflow: visible]
             eteindre: [height: 42px, overflow: visible]
 
-      # ===================== Maison : extracteur, volet (colonne 1) =====================
+      # ===================== Maison : extracteur (colonne 1) =====================
       - type: tile
         entity: switch.extracteur_3
         name: Extracteur
@@ -546,19 +584,8 @@ views:
         card_mod:
           class: prise
 
-      - type: tile
-        entity: cover.living_room_window
-        name: Salon
-        features_position: bottom
-        features:
-          - type: cover-open-close
-        view_layout:
-          grid-column: 22 / span 20
-          grid-row: 51 / span 13
-        card_mod:
-          class: volet
-      # Réserve volets / lumières : sous l'extracteur (x 0-410, y 640-790)
-      # et sous les aspirateurs (x 420-830, y 450-790).
+      # Réserve lumières : à droite de l'extracteur (x 210-410, y 500-630)
+      # et dessous (x 0-410, y 640-790).
 
       # ===================== Sécurité : caméras (colonne du milieu) =====================
       # Advanced Camera Card (HACS, "Advanced Camera Card") : la caméra choisie en grand
@@ -692,3 +719,337 @@ views:
           grid-row: 32 / span 13
         card_mod:
           class: aspirateur
+
+      # ===================== Volets (colonne du milieu, sous les aspirateurs) =====================
+      # 1) "Tous les volets" (410 x 130) : Ouvrir / Stop / Fermer tout, même style que
+      #    "Toute la maison". Le bouton de l'état en cours s'allume (Stop quand un volet bouge).
+      # 2) Sélecteur (410 x 90) : choisir UN volet, dans une liste déroulante HA à créer une fois :
+      #    Paramètres → Appareils et services → Entrées → Créer une entrée → Liste déroulante
+      #    Nom : Volet choisi (-> input_select.volet_choisi)
+      #    Options : Salon, Séjour, Cuisine, Chambre B+B, Chambre Cats, Chambre Zephyr, Bureau, Salle de bain
+      # 3) Le volet choisi (410 x 100) : une tuile par volet, une seule visible à la fois.
+      #    Boutons monter / stop / descendre ; appui long = réglage précis (curseur).
+      # TEST : 2 volets demo réutilisés -> remplacer par les vrais (tuiles + modèle "volets" + 3 boutons).
+      - type: custom:button-card
+        template: volets
+        name: Tous les volets
+        icon: mdi:window-shutter
+        show_state: false
+        show_label: true
+        # Ligne d'état : combien de volets sont ouverts / fermés
+        label: |
+          [[[
+            const v = variables.volets.map(e => states[e]).filter(Boolean);
+            if (variables.mode === 'mouvement') return 'En mouvement';
+            const o = v.filter(x => x.state === 'open').length;
+            const f = v.filter(x => x.state === 'closed').length;
+            if (o === v.length) return 'Tout ouvert';
+            if (f === v.length) return 'Tout fermé';
+            return `${o} ouvert${o > 1 ? 's' : ''} · ${f} fermé${f > 1 ? 's' : ''}`;
+          ]]]
+        tap_action:
+          action: none
+        # Animation des lames, comme les tuiles volet du thème : le tablier descend selon
+        # la fermeture MOYENNE des volets, et les lames défilent quand un volet bouge.
+        extra_styles: |
+          [[[
+            const v = variables.volets.map(e => states[e])
+              .filter(x => x && !['unavailable', 'unknown'].includes(x.state));
+            const pos = v.map(x => x.attributes.current_position ?? (x.state === 'closed' ? 0 : 100));
+            const moy = pos.length ? pos.reduce((a, b) => a + b, 0) / pos.length : 100;
+            const sens = v.some(x => x.state === 'opening') ? 'volet-monte'
+                       : v.some(x => x.state === 'closing') ? 'volet-descend' : '';
+            return `
+              ha-card { position: relative; isolation: isolate; overflow: hidden;
+                        transition: border-color 0.6s ease, box-shadow 0.6s ease; }
+              ha-card::before {
+                content: ""; position: absolute; top: 0; left: 0; right: 0;
+                height: ${Math.round(100 - moy)}%; z-index: -1; pointer-events: none;
+                background: repeating-linear-gradient(to bottom,
+                  rgba(255, 255, 255, 0.14) 0, rgba(255, 255, 255, 0.04) 7px,
+                  rgba(0, 0, 0, 0.55) 7px 9px);
+                border-bottom: 2px solid rgba(255, 255, 255, 0.25);
+                transition: height 1s linear;
+                ${sens ? `animation: ${sens} 0.4s linear infinite;` : ''}
+              }
+              @keyframes volet-monte   { to { background-position: 0 -9px; } }
+              @keyframes volet-descend { to { background-position: 0 9px; } }
+              @media (prefers-reduced-motion: reduce) {
+                ha-card::before { animation: none; transition: none; }
+              }`;
+          ]]]
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 46 / span 13
+        custom_fields:
+          ouvrir:
+            card:
+              type: custom:button-card
+              template: volet_bouton
+              icon: mdi:arrow-up
+              variables:
+                cible: ouvert
+                couleur: var(--theme-blue)
+              tap_action:
+                action: perform-action
+                perform_action: cover.open_cover
+                target:
+                  entity_id:
+                    - cover.living_room_window
+                    - cover.hall_window
+          stop:
+            card:
+              type: custom:button-card
+              template: volet_bouton
+              icon: mdi:stop
+              variables:
+                cible: mouvement
+                couleur: var(--theme-cyan)
+              tap_action:
+                action: perform-action
+                perform_action: cover.stop_cover
+                target:
+                  entity_id:
+                    - cover.living_room_window
+                    - cover.hall_window
+          fermer:
+            card:
+              type: custom:button-card
+              template: volet_bouton
+              icon: mdi:arrow-down
+              variables:
+                cible: ferme
+                couleur: var(--secondary-text-color)
+              tap_action:
+                action: perform-action
+                perform_action: cover.close_cover
+                target:
+                  entity_id:
+                    - cover.living_room_window
+                    - cover.hall_window
+        styles:
+          card:
+            - height: 118px
+            # (pas de "width" : button-card réduirait alors la card à son contenu)
+            - padding: 0 12px 12px
+            - box-sizing: border-box
+            - cursor: default
+            # fond + bordure teintés comme les tuiles volet (lumière du jour en haut à gauche)
+            - background: |
+                [[[
+                  const c = variables.couleur_mode;
+                  const fort = ['ouvert', 'mouvement'].includes(variables.mode) ? 15 : 0;
+                  return `linear-gradient(145deg, color-mix(in srgb, ${c} ${fort}%, transparent), transparent 75%), var(--ha-card-background)`;
+                ]]]
+            - border-color: |
+                [[[ return ['ouvert', 'mouvement'].includes(variables.mode)
+                      ? `color-mix(in srgb, ${variables.couleur_mode} 40%, transparent)`
+                      : 'var(--ha-card-border-color)'; ]]]
+            # en mouvement : la bordure s'allume (comme les tuiles volet)
+            - box-shadow: |
+                [[[ return variables.mode === 'mouvement'
+                      ? `0 0 18px color-mix(in srgb, ${variables.couleur_mode} 30%, transparent)` : 'none'; ]]]
+          grid:
+            # même disposition que "Toute la maison", avec 3 boutons
+            - grid-template-areas: '". . ." "n n n" "l l l" ". . ." "ouvrir stop fermer"'
+            - grid-template-columns: repeat(3, minmax(0, 1fr))
+            - grid-template-rows: 1fr 20px 16px 1fr 42px
+            - column-gap: 8px
+            - row-gap: 0
+          img_cell:
+            - grid-area: 2 / 1 / 4 / 2
+            - justify-self: start
+            - align-self: center
+            - width: 36px
+            - height: 36px
+            - margin-left: -2px
+            - border-radius: 50%
+            - background: '[[[ return `color-mix(in srgb, ${variables.couleur_mode} 20%, transparent)` ]]]'
+          icon:
+            - width: 20px
+            - color: '[[[ return variables.couleur_mode ]]]'
+          name:
+            - justify-self: start
+            - padding-left: 44px
+            - font-size: 14px
+            - font-weight: 500
+          label:
+            - justify-self: start
+            - padding-left: 44px
+            - font-size: 12px
+            - color: var(--secondary-text-color)
+
+      # Sélecteur du volet à piloter
+      - type: tile
+        entity: input_select.volet_choisi
+        name: Volet
+        icon: mdi:window-shutter-cog
+        features_position: inline
+        features:
+          - type: select-options
+        tap_action:
+          action: none
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 60 / span 9
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Salon
+        card:
+          type: tile
+          entity: cover.living_room_window
+          name: Salon
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Séjour
+        card:
+          type: tile
+          entity: cover.hall_window
+          name: Séjour
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Cuisine
+        card:
+          type: tile
+          entity: cover.living_room_window
+          name: Cuisine
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Chambre B+B
+        card:
+          type: tile
+          entity: cover.hall_window
+          name: Chambre B+B
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Chambre Cats
+        card:
+          type: tile
+          entity: cover.living_room_window
+          name: Chambre Cats
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Chambre Zephyr
+        card:
+          type: tile
+          entity: cover.hall_window
+          name: Chambre Zephyr
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Bureau
+        card:
+          type: tile
+          entity: cover.living_room_window
+          name: Bureau
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: input_select.volet_choisi
+            state: Salle de bain
+        card:
+          type: tile
+          entity: cover.hall_window
+          name: Salle de bain
+          features_position: inline
+          features:
+            - type: cover-open-close
+          hold_action:
+            action: more-info
+          card_mod:
+            class: volet
+        view_layout:
+          grid-column: 43 / span 41
+          grid-row: 70 / span 10
+
