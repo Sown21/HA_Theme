@@ -14,12 +14,18 @@
 #
 # Carré = même span en largeur et en hauteur.
 # Espace entre deux cards : laisser 1 case vide (10 px) entre elles.
-# Écran : tablette Nexus 10 en kiosk, 1280 x 800 px -> 128 cases de large, 80 de haut.
-# Plan (marges 20 px, écarts 20 px, 3 zones de 400 px) :
-#   x 20-420  : météo, solaire, extracteur | volet
-#   x 440-840 : tempo, jours restants, aspirateur, caméra salon, caméra garage
-#   x 860-1260: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
-# Tout tient dans 800 px de haut (dernières cards : y 590 + 180 et y 640 + 130 = 770 px).
+# (layout-card ajoute 4 px de marge autour de chaque card, 8 px en bas : une case
+#  de 200 x 130 donne une card de 192 x 118.)
+# Écran : tablette Nexus 10 en kiosk, 1280 x 800 px. Grille de 125 cases (1250 px)
+# centrée -> 15 px de marge à gauche et à droite.
+# Plan (x mesurés depuis le bord gauche de la grille ; écarts 10 px ; 3 colonnes de 410 px,
+# chacune coupable en 2 x 200 px) :
+#   x    0-410 : météo, tempo | demain (+ 2 cases libres de 100 x 100 à droite),
+#                jours restants, solaire, extracteur | volet
+#   x  420-830 : caméras (1 grande + 5 miniatures), 2 aspirateurs, réserve volets / lumières (y 450-790)
+#   x  840-1250: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
+# Repères : colonnes 1 / 22 (col. 1), 43 / 64 (col. 2), 85 / 106 (col. 3) ; span 41 = 410 px,
+# span 20 = 200 px. Lignes : y = (ligne - 1) x 10.
 # Pas de responsive : le téléphone aura sa propre vue (plus tard).
 # Chauffage prévu : splits + radiateur Atlantic (probablement Cozytouch -> intégration Overkiz).
 # Entités demo (à remplacer dans la future maison) : cover.living_room_window,
@@ -94,40 +100,40 @@ views:
     type: custom:grid-layout
     layout:
       # 1 case = 10 px, sans écart : l'espace entre les cards = cases laissées vides
-      grid-template-columns: repeat(128, 10px)
+      grid-template-columns: repeat(125, 10px)
       grid-auto-rows: 10px
       grid-gap: 0
       padding: 0
       margin: 0
       # Grille centrée : même marge à gauche et à droite, quelle que soit la
-      # largeur de l'écran (sur la tablette 1280 px : 20 px de chaque côté).
+      # largeur de l'écran (sur la tablette 1280 px : 15 px de chaque côté).
       # "safe" : si l'écran est plus étroit, on ne rogne pas le bord gauche.
       # (layout-card ne transmet que grid-*, place-items et place-content :
       #  place-content = vertical "start" + horizontal "safe center")
       place-content: start safe center
     cards:
 
-      # ===================== Météo (colonnes 9-16) =====================
+      # ===================== Météo (colonne 1) =====================
       - type: weather-forecast
         entity: weather.forecast_maison
         show_current: true
         show_forecast: true
         forecast_type: daily
         view_layout:
-          grid-column: 3 / span 40
+          grid-column: 1 / span 41
           grid-row: 2 / span 23
         card_mod:
           class: meteo
 
-      # ===================== Énergie (colonnes 1-8) =====================
+      # ===================== Énergie : tempo, jours restants, solaire (colonne 1) =====================
       - type: tile
         entity: sensor.rte_tempo_couleur_actuelle
         name: Aujourd'hui<
         icon: mdi:lightning-bolt
         vertical: true
         view_layout:
-          grid-column: 54 / span 10
-          grid-row: 2 / span 10
+          grid-column: 1 / span 10
+          grid-row: 26 / span 10
         card_mod:
           class: tempo
           style: |
@@ -139,8 +145,8 @@ views:
         icon: mdi:lightning-bolt
         vertical: true
         view_layout:
-          grid-column: 66 / span 10
-          grid-row: 2 / span 10
+          grid-column: 12 / span 10
+          grid-row: 26 / span 10
         card_mod:
           class: tempo
           style: |
@@ -169,8 +175,8 @@ views:
             max: 22
             color: var(--theme-red)
         view_layout:
-          grid-column: 45 / span 40
-          grid-row: 12 / span 13
+          grid-column: 1 / span 41
+          grid-row: 37 / span 13
         card_mod:
           class: tempo-jours
 
@@ -201,12 +207,12 @@ views:
           points: false
           fill: fade
         view_layout:
-          grid-column: 3 / span 40
-          grid-row: 30 / span 20
+          grid-column: 1 / span 41
+          grid-row: 51 / span 15
         card_mod:
           class: solaire
 
-      # ===================== Climat (colonnes 17-24) =====================
+      # ===================== Climat (colonne 3) =====================
       - type: custom:mini-graph-card
         name: Maison
         icon: mdi:thermometer
@@ -221,8 +227,8 @@ views:
         points_per_hour: 2
         line_width: 2
         font_size: 70
-        # proportions de la courbe : 500 x 100 = 390 x 78 px, la place libre dans la card
-        height: 100
+        # proportions de la courbe : 500 x 80 = 400 x 64 px, la place libre dans la card
+        height: 80
         animate: true
         show:
           name: true
@@ -245,13 +251,13 @@ views:
             color: '#ef4444'
         color_thresholds_transition: smooth
         view_layout:
-          grid-column: 87 / span 40
-          grid-row: 3 / span 15
+          grid-column: 85 / span 41
+          grid-row: 2 / span 14
         card_mod:
           class: climat
 
       # ===================== Chauffage / clim : 5 splits + radiateur =====================
-      # Tuiles 190 x 130 px, 2 par ligne (x 860 et x 1070), lignes y 190 / 340 / 490.
+      # Tuiles 200 x 130 px, 2 par ligne (x 840 et x 1050), lignes y 160 / 300 / 440.
       # + / - : consigne. Appui sur la tuile : mode (chaud / froid / off), ventilation…
       - type: tile
         entity: climate.heatpump
@@ -260,8 +266,8 @@ views:
         features:
           - type: target-temperature
         view_layout:
-          grid-column: 87 / span 19
-          grid-row: 20 / span 13
+          grid-column: 85 / span 20
+          grid-row: 17 / span 13
         card_mod:
           class: chauffage
 
@@ -272,8 +278,8 @@ views:
         features:
           - type: target-temperature
         view_layout:
-          grid-column: 108 / span 19
-          grid-row: 20 / span 13
+          grid-column: 106 / span 20
+          grid-row: 17 / span 13
         card_mod:
           class: chauffage
 
@@ -284,8 +290,8 @@ views:
         features:
           - type: target-temperature
         view_layout:
-          grid-column: 87 / span 19
-          grid-row: 35 / span 13
+          grid-column: 85 / span 20
+          grid-row: 31 / span 13
         card_mod:
           class: chauffage
 
@@ -296,8 +302,8 @@ views:
         features:
           - type: target-temperature
         view_layout:
-          grid-column: 108 / span 19
-          grid-row: 35 / span 13
+          grid-column: 106 / span 20
+          grid-row: 31 / span 13
         card_mod:
           class: chauffage
 
@@ -308,8 +314,8 @@ views:
         features:
           - type: target-temperature
         view_layout:
-          grid-column: 87 / span 19
-          grid-row: 50 / span 13
+          grid-column: 85 / span 20
+          grid-row: 45 / span 13
         card_mod:
           class: chauffage
 
@@ -323,8 +329,8 @@ views:
         features:
           - type: target-temperature
         view_layout:
-          grid-column: 108 / span 19
-          grid-row: 50 / span 13
+          grid-column: 106 / span 20
+          grid-row: 45 / span 13
         card_mod:
           class: chauffage
 
@@ -336,7 +342,7 @@ views:
       # Éco = chauffage à 17 °C (à adapter selon la marque des splits : preset "eco"…)
       # Dans la vraie maison : la liste des 5 splits + le radiateur dans le modèle
       # clim_splits (en haut du fichier) ET dans chaque bouton (target).
-      # Pleine largeur (400 x 130 px). Taille réelle de la card : 392 x 118 px
+      # Pleine largeur (410 x 130 px). Taille réelle de la card : 402 x 118 px
       # (marges de layout-card : 4 px gauche / droite / haut, 8 px bas).
       - type: custom:button-card
         template: clim_splits
@@ -364,8 +370,8 @@ views:
         tap_action:
           action: none
         view_layout:
-          grid-column: 87 / span 40
-          grid-row: 65 / span 13
+          grid-column: 85 / span 41
+          grid-row: 59 / span 13
         custom_fields:
           chaud:
             card:
@@ -509,14 +515,14 @@ views:
             eco: [height: 42px, overflow: visible]
             eteindre: [height: 42px, overflow: visible]
 
-      # ===================== Maison (colonnes 1-8) =====================
+      # ===================== Maison : extracteur, volet (colonne 1) =====================
       - type: tile
         entity: switch.extracteur_3
         name: Extracteur
         vertical: true
         view_layout:
-          grid-column: 3 / span 19
-          grid-row: 52 / span 13
+          grid-column: 1 / span 20
+          grid-row: 67 / span 13
         card_mod:
           class: prise
 
@@ -527,36 +533,112 @@ views:
         features:
           - type: cover-open-close
         view_layout:
-          grid-column: 24 / span 19
-          grid-row: 52 / span 13
+          grid-column: 22 / span 20
+          grid-row: 67 / span 13
         card_mod:
           class: volet
-      # Futur : lumières en dessous -> grid-row: 52 / span 13, class: lumiere
+      # Réserve volets / lumières : sous les aspirateurs (x 420-830, y 450-790)
+      # et 2 cases de 100 x 100 à droite de Demain (x 220-410, y 250-350).
 
-      # ===================== Sécurité (zone centrale, sous l'aspirateur) =====================
-      # Caméras UniFi Protect, flux en direct.
-      # aspect_ratio 20x9 = 400 x 180 px : l'image est recadrée pour remplir la card.
-      - type: picture-entity
-        entity: camera.salon_high_resolution_channel
-        camera_view: live
-        aspect_ratio: 20x9
-        show_name: false
-        show_state: false
+      # ===================== Sécurité : caméras (colonne du milieu) =====================
+      # Advanced Camera Card (HACS, "Advanced Camera Card") : la caméra choisie en grand
+      # (en direct) + les 5 autres en miniatures dessous. Un appui sur une miniature
+      # la fait passer en grand. Marche avec les caméras UniFi Protect (sans Frigate).
+      # grid_columns 5 + width_factor 5 : la caméra choisie prend toute la largeur
+      # (~395 x 222 px), les 5 autres se partagent la rangée du dessous (~74 x 42 px).
+      # La carte retire 1 px par colonne (gouttières) : width_factor 1.01 compense, sinon il
+      # reste ~5 px vides à droite. En 16:9 : grande + miniatures + cadres = 275-276 px,
+      # pile la hauteur intérieure de la card (402 x 278, case de 290).
+      # Caméras 3 à 6 : copies de test (id différents obligatoires) à remplacer.
+      - type: custom:advanced-camera-card
+        cameras:
+          - camera_entity: camera.salon_high_resolution_channel
+            title: Salon
+            dimensions:
+              aspect_ratio: '16:9'
+              grid:
+                width_factor: 1.01
+              layout:
+                fit: cover
+          - camera_entity: camera.garage_high_resolution_channel
+            title: Garage
+            dimensions:
+              aspect_ratio: '16:9'
+              grid:
+                width_factor: 1.01
+              layout:
+                fit: cover
+          - camera_entity: camera.garage_high_resolution_channel
+            id: cave
+            title: Cave
+            dimensions:
+              aspect_ratio: '16:9'
+              grid:
+                width_factor: 1.01
+              layout:
+                fit: cover
+          - camera_entity: camera.buanderie_high_resolution_channel
+            id: buanderie
+            title: Buanderie
+            dimensions:
+              aspect_ratio: '16:9'
+              grid:
+                width_factor: 1.01
+              layout:
+                fit: cover
+          - camera_entity: camera.g4_instant_high_resolution_channel 
+            id: bureau
+            title: Bureau
+            dimensions:
+              aspect_ratio: '16:9'
+              grid:
+                width_factor: 1.01
+              layout:
+                fit: cover
+          - camera_entity: camera.garage_high_resolution_channel  # TEST : caméra 6 à venir
+            id: test_6
+            title: Caméra 6
+            dimensions:
+              aspect_ratio: '16:9'
+              grid:
+                width_factor: 1.01
+              layout:
+                fit: cover
+        live:
+          display:
+            mode: grid
+            grid_columns: 5
+            grid_selected_position: first
+            grid_selected_width_factor: 5
+          controls:
+            next_previous:
+              style: none
+            thumbnails:
+              mode: none
+        # Défilement automatique : toutes les 15 s, la caméra suivante passe en grand.
+        # Après un appui sur la card, le défilement se met en pause 60 s
+        # (le temps de regarder la caméra choisie).
+        view:
+          default: live
+          default_cycle_camera: true
+          interaction_seconds: 60
+          default_reset:
+            every_seconds: 15
+            interaction_mode: inactive
+        dimensions:
+          aspect_ratio_mode: static
+          aspect_ratio: "402:278"
+        # pas de cadre bleu autour de la caméra choisie (elle est déjà en grand)
+        card_mod:
+          style: |
+            ha-card {
+              --advanced-camera-card-grid-selected-border-color: transparent;
+            }
         view_layout:
-          grid-column: 45 / span 40
-          grid-row: 40 / span 18
+          grid-column: 43 / span 41
+          grid-row: 2 / span 29
 
-      - type: picture-entity
-        entity: camera.garage_high_resolution_channel
-        camera_view: live
-        aspect_ratio: 20x9
-        show_name: false
-        show_state: false
-        view_layout:
-          grid-column: 45 / span 40
-          grid-row: 60 / span 18
-
-      # ===================== Ménage (colonnes 17-24) =====================
+      # ===================== Ménage : 2 aspirateurs (sous les caméras) =====================
       - type: tile
         entity: vacuum.robert_dreamebot_d10_plus
         name: Robert
@@ -569,7 +651,24 @@ views:
               - stop
               - return_home
         view_layout:
-          grid-column: 45 / span 40
-          grid-row: 25 / span 13
+          grid-column: 43 / span 20
+          grid-row: 32 / span 13
+        card_mod:
+          class: aspirateur
+
+      - type: tile
+        entity: vacuum.robert_dreamebot_d10_plus   # TEST : 2e aspirateur à venir
+        name: Aspi 2
+        icon: mdi:robot-vacuum
+        features_position: bottom
+        features:
+          - type: vacuum-commands
+            commands:
+              - start_pause
+              - stop
+              - return_home
+        view_layout:
+          grid-column: 64 / span 20
+          grid-row: 32 / span 13
         card_mod:
           class: aspirateur
