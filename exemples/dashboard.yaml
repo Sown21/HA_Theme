@@ -248,7 +248,7 @@ views:
       # ===================== Énergie : tempo, production solaire, jours restants (colonne 1) =====================
       - type: tile
         entity: sensor.rte_tempo_couleur_actuelle
-        name: Aujourd'hui<
+        name: Aujourd'hui
         icon: mdi:lightning-bolt
         vertical: true
         view_layout:
@@ -1052,11 +1052,13 @@ views:
             - padding: 0 12px 12px
             - box-sizing: border-box
             - cursor: default
-            # fond + bordure teintés comme les tuiles volet (lumière du jour en haut à gauche)
+            # fond + bordure teintés comme les tuiles volet (lumière du jour en haut à gauche ;
+            # la nuit, soleil couché : faible reflet violet, comme les tuiles volet)
             - background: |
                 [[[
-                  const c = variables.couleur_mode;
-                  const fort = ['ouvert', 'mouvement'].includes(variables.mode) ? 15 : 0;
+                  const nuit = states['sun.sun'] && states['sun.sun'].state === 'below_horizon';
+                  const c = nuit ? 'var(--theme-purple)' : variables.couleur_mode;
+                  const fort = ['ouvert', 'mouvement'].includes(variables.mode) ? (nuit ? 6 : 15) : 0;
                   return `linear-gradient(145deg, color-mix(in srgb, ${c} ${fort}%, transparent), transparent 75%), var(--ha-card-background)`;
                 ]]]
             - border-color: |

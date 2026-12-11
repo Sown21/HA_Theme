@@ -42,8 +42,8 @@ card_mod:
 | `meteo` | weather-forecast | animation réaliste selon la météo (voir [détail](#animations-météo)) |
 | `aspirateur` | tile (vacuum) | couleur + animation selon l'état |
 | `aspirateur-carte` | picture-entity (plan) | intégration du plan dans le thème |
-| `volet` | tile (cover) | lames selon la position, défilement en mouvement |
-| `chauffage` | tile (climate) | air chaud qui monte quand ça chauffe, éco vert, clim givrée |
+| `volet` | tile (cover) | lames selon la position, défilement en mouvement, lumière du jour (reflet violet la nuit) |
+| `chauffage` | tile (climate) | air chaud qui monte quand ça chauffe, éco vert (préréglage éco ou consigne ≤ 17 °C), clim givrée |
 
 Des exemples complets sont dans le dossier [`exemples/`](exemples/).
 
@@ -83,7 +83,7 @@ La classe `meteo` choisit l'animation selon l'état de l'entité `weather` :
 |---|---|
 | `sunny` | soleil dans le coin, rayons qui tournent lentement, halo qui respire |
 | `clear-night` | ciel étoilé qui scintille, étoile filante, clair de lune derrière l'icône |
-| `partlycloudy` | soleil + nuages qui passent devant |
+| `partlycloudy` | soleil + nuages qui passent devant (la nuit : lune + nuages) |
 | `cloudy` | nuages en relief sur 2 plans (parallaxe) |
 | `fog` | voile laiteux + filaments de brume qui dérivent, plus denses au sol |
 | `windy` | filets d'air par rafales + feuilles qui tournoient |
@@ -92,6 +92,12 @@ La classe `meteo` choisit l'animation selon l'état de l'entité `weather` :
 | `hail` | pluie + grêlons qui tombent vite et rebondissent |
 | `lightning` / `lightning-rainy` | éclairs ramifiés à rythme irrégulier, flash bleuté (+ pluie) |
 | `snowy` / `snowy-rainy` | flocons ❄ qui tombent en se balançant |
+
+**Jour / nuit** : l'animation suit le soleil de Home Assistant (`sun.sun`),
+pas seulement la météo. Si l'intégration annonce `sunny` alors qu'il fait
+encore nuit (en hiver, tôt le matin), on affiche la nuit claire ; et
+`clear-night` en plein jour affiche le soleil. Sans l'intégration Soleil, le
+mode jour est gardé.
 
 **Gel** : Home Assistant n'a pas d'état « gel ». Il est déduit de l'attribut
 `temperature` de l'entité (≤ 0 °C, ou ≤ 32 °F). Le givre se superpose à

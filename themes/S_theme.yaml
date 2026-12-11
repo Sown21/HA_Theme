@@ -391,11 +391,26 @@ S_theme:
 
     /* ===== Météo ===== */
     {% set meteo = etat %}
+    {% set meteo_est_weather = config.entity is defined and config.entity and config.entity.startswith('weather.') %}
+    {# Jour / nuit : on se fie au soleil de HA (sun.sun), pas à la météo.
+       - l'intégration peut annoncer "sunny" alors qu'il fait encore nuit
+         (hiver, tôt le matin) : la nuit, "sunny" devient "clear-night" ;
+       - "partlycloudy" n'a pas de version nuit dans HA : la nuit, on garde
+         les nuages mais avec la lune au lieu du soleil ;
+       - à l'inverse, "clear-night" en plein jour devient "sunny".
+       sun.sun n'est lu que pour les cards météo (sinon toutes les cards
+       seraient recalculées à chaque mouvement du soleil). Sans
+       l'intégration Soleil, on reste en mode jour. #}
+    {% set meteo_nuit = meteo_est_weather and is_state('sun.sun', 'below_horizon') %}
+    {% if meteo_nuit and meteo == 'sunny' %}
+      {% set meteo = 'clear-night' %}
+    {% elif meteo_est_weather and meteo == 'clear-night' and is_state('sun.sun', 'above_horizon') %}
+      {% set meteo = 'sunny' %}
+    {% endif %}
     {# Gel : HA n'a pas d'état "gel" pour une entité weather, on le déduit
        de l'attribut "temperature" (≤ 0 °C, ou ≤ 32 °F selon l'unité).
        Limité aux entités weather.* : sinon on lirait par ex. la consigne
        d'un thermostat. #}
-    {% set meteo_est_weather = config.entity is defined and config.entity and config.entity.startswith('weather.') %}
     {% set meteo_temp = state_attr(config.entity, 'temperature')|float(none) if meteo_est_weather else none %}
     {% set meteo_seuil_gel = 32 if meteo_est_weather and state_attr(config.entity, 'temperature_unit') == '°F' else 0 %}
     {% set meteo_gel = meteo_temp is not none and meteo_temp <= meteo_seuil_gel %}
@@ -408,7 +423,8 @@ S_theme:
       {% elif meteo == 'clear-night' %}
         --meteo-color: var(--theme-purple);
       {% elif meteo == 'partlycloudy' %}
-        --meteo-color: var(--theme-orange);
+        /* orange le jour (soleil), violet la nuit (lune), comme clear-night */
+        --meteo-color: {{ 'var(--theme-purple)' if meteo_nuit else 'var(--theme-orange)' }};
       {% elif meteo in ['cloudy', 'fog', 'windy', 'windy-variant'] %}
         --meteo-color: #64748b;
       {% elif meteo in ['rainy', 'pouring', 'hail'] %}
@@ -578,7 +594,33 @@ S_theme:
     {% set meteo_nuages_loin %}url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 460 120'><g fill='white' opacity='0.1'><circle cx='110' cy='45' r='35.2'/><circle cx='71.6' cy='57.8' r='25.6'/><circle cx='150' cy='54.6' r='28.8'/><circle cx='39.6' cy='70.6' r='17.6'/><circle cx='182' cy='69' r='19.2'/><ellipse cx='110' cy='73.8' rx='89.6' ry='17.6'/></g><ellipse cx='110' cy='80.2' rx='80' ry='12.8' fill='%230b1120' opacity='0.15'/><g fill='white' opacity='0.08'><circle cx='340' cy='30' r='28.6'/><circle cx='308.8' cy='40.4' r='20.8'/><circle cx='372.5' cy='37.8' r='23.4'/><circle cx='282.8' cy='50.8' r='14.3'/><circle cx='398.5' cy='49.5' r='15.6'/><ellipse cx='340' cy='53.4' rx='72.8' ry='14.3'/></g><ellipse cx='340' cy='58.6' rx='65' ry='10.4' fill='%230b1120' opacity='0.12'/></svg>"){% endset %}
     {% set meteo_nuages_proches %}url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 110'><g fill='white' opacity='0.2'><circle cx='80' cy='40' r='22'/><circle cx='56' cy='48' r='16'/><circle cx='105' cy='46' r='18'/><circle cx='36' cy='56' r='11'/><circle cx='125' cy='55' r='12'/><ellipse cx='80' cy='58' rx='56' ry='11'/></g><ellipse cx='80' cy='62' rx='50' ry='8' fill='%230b1120' opacity='0.25'/><g fill='white' opacity='0.16'><circle cx='240' cy='62' r='16.5'/><circle cx='222' cy='68' r='12'/><circle cx='258.75' cy='66.5' r='13.5'/><circle cx='207' cy='74' r='8.25'/><circle cx='273.75' cy='73.25' r='9'/><ellipse cx='240' cy='75.5' rx='42' ry='8.25'/></g><ellipse cx='240' cy='78.5' rx='37.5' ry='6' fill='%230b1120' opacity='0.2'/></svg>"){% endset %}
 
+    {# Clair de lune : halo derrière l'icône de la card (coin haut-gauche),
+       partagé par la nuit claire et les éclaircies de nuit. #}
+    {% set meteo_lune %}
+      content: "";
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      top: -45px;
+      left: -45px;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: radial-gradient(circle,
+        color-mix(in srgb, white 14%, transparent) 0 12%,
+        color-mix(in srgb, var(--meteo-color) 30%, transparent) 22%,
+        transparent 65%);
+      animation: meteo-lune 8s ease-in-out infinite;
+    {% endset %}
+
     {% if meteo in ['sunny', 'partlycloudy'] %}
+    {% if meteo_nuit %}
+    /* Éclaircies de nuit : la lune remplace le soleil
+       (les nuages ci-dessous passent devant) */
+    :host(.meteo) ha-card::before {
+      {{ meteo_lune }}
+    }
+    {% else %}
     /* Soleil : disque lumineux dans le coin, rayons qui tournent très
        lentement ("rotate") et halo qui respire ("scale") : 2 propriétés
        distinctes, donc 2 animations indépendantes. */
@@ -608,8 +650,10 @@ S_theme:
         meteo-rayons 90s linear infinite,
         meteo-respire 6s ease-in-out infinite;
     }
+    {% endif %}
     {% if meteo == 'partlycloudy' %}
-    /* Éclaircies : 2 nuages qui passent lentement devant le soleil */
+    /* Éclaircies : 2 nuages qui passent lentement devant le soleil
+       (ou la lune, la nuit : nuages alors un peu plus sombres) */
     :host(.meteo) ha-card::after {
       content: "";
       position: absolute;
@@ -626,6 +670,9 @@ S_theme:
       background-size: 50% 100%;
       background-repeat: repeat-x;
       filter: blur(3px);
+      {% if meteo_nuit %}
+      opacity: 0.6;
+      {% endif %}
       animation: meteo-drift 40s linear infinite;
     }
     {% endif %}
@@ -646,20 +693,7 @@ S_theme:
       mask-image: linear-gradient(to bottom, black 20%, transparent 95%);
     }
     :host(.meteo) ha-card::after {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      pointer-events: none;
-      top: -45px;
-      left: -45px;
-      width: 190px;
-      height: 190px;
-      border-radius: 50%;
-      background: radial-gradient(circle,
-        color-mix(in srgb, white 14%, transparent) 0 12%,
-        color-mix(in srgb, var(--meteo-color) 30%, transparent) 22%,
-        transparent 65%);
-      animation: meteo-lune 8s ease-in-out infinite;
+      {{ meteo_lune }}
     }
     @media (prefers-reduced-motion: reduce) {
       /* SMIL ne s'arrête pas via CSS : on masque les étoiles */
@@ -1035,6 +1069,10 @@ S_theme:
        Volet sans position (simple montée/descente) : déduite de l'état. #}
     {% set vpos = state_attr(config.entity, 'current_position') if config.entity is defined and config.entity else none %}
     {% set vpos = vpos|int(0) if vpos is not none else (0 if etat == 'closed' else 100) %}
+    {# La nuit (sun.sun), un volet ouvert ne fait pas entrer le jour :
+       la lueur devient un faible reflet violet "nuit" (couleur de clear-night).
+       sun.sun n'est lu que pour les cards d'un cover. #}
+    {% set volet_nuit = config.entity is defined and config.entity and config.entity.startswith('cover.') and is_state('sun.sun', 'below_horizon') %}
     :host(.volet) ha-card {
       {% if etat in ['opening', 'closing'] %}
         --volet-color: var(--theme-cyan);
@@ -1047,10 +1085,11 @@ S_theme:
       position: relative;
       isolation: isolate;
       overflow: hidden;
-      /* Lumière du jour : plus le volet est ouvert, plus la card s'éclaire */
+      /* Lumière du jour : plus le volet est ouvert, plus la card s'éclaire
+         (la nuit : reflet violet, 2,5 fois plus faible) */
       background:
         linear-gradient(145deg,
-          color-mix(in srgb, var(--volet-color) {{ (vpos * 0.3)|round(0)|int }}%, transparent),
+          color-mix(in srgb, {{ 'var(--theme-purple)' if volet_nuit else 'var(--volet-color)' }} {{ (vpos * (0.12 if volet_nuit else 0.3))|round(0)|int }}%, transparent),
           transparent 70%),
         var(--ha-card-background);
       border-color: color-mix(in srgb, var(--volet-color) 40%, transparent);
@@ -1117,11 +1156,19 @@ S_theme:
         {% endif %}
       {% endif %}
     {% endif %}
+    {# Éco : préréglage éco / absence / hors-gel, OU chauffage à 17 °C ou moins
+       (même règle que le bouton Éco de « Toute la maison » dans le dashboard ;
+       17,5 : marge pour les splits en °F). Éco garde la priorité sur la
+       couleur : un split éco qui chauffe reste vert ("eco-chauffe"), avec
+       seulement le rayonnement qui respire, sans volutes ni particules. #}
+    {% set ch_cible = state_attr(config.entity, 'temperature')|float(none) if ch_ok else none %}
+    {% set ch_eco = ch_preset in ['eco', 'away', 'absence', 'hors-gel', 'frost_protection']
+                    or (etat == 'heat' and ch_cible is not none and ch_cible <= 17.5) %}
     {% if etat == 'off' %}                                       {% set ch_mode = 'off' %}
+    {% elif ch_action == 'heating' and ch_eco %}                 {% set ch_mode = 'eco-chauffe' %}
     {% elif ch_action == 'heating' %}                            {% set ch_mode = 'chauffe' %}
     {% elif ch_action == 'cooling' %}                            {% set ch_mode = 'froid' %}
-    {% elif ch_preset in ['eco', 'away', 'absence', 'hors-gel', 'frost_protection'] %}
-                                                                 {% set ch_mode = 'eco' %}
+    {% elif ch_eco %}                                            {% set ch_mode = 'eco' %}
     {% elif etat in ['heat', 'heat_cool', 'auto'] %}             {% set ch_mode = 'veille' %}
     {% elif etat == 'cool' %}                                    {% set ch_mode = 'froid-veille' %}
     {% else %}                                                   {% set ch_mode = 'off' %}
@@ -1131,6 +1178,8 @@ S_theme:
         --chauffage-color: var(--theme-orange); --chauffage-intensite: 35%;
       {% elif ch_mode == 'veille' %}
         --chauffage-color: var(--theme-orange); --chauffage-intensite: 12%;
+      {% elif ch_mode == 'eco-chauffe' %}
+        --chauffage-color: var(--theme-green);  --chauffage-intensite: 25%;
       {% elif ch_mode == 'eco' %}
         --chauffage-color: var(--theme-green);  --chauffage-intensite: 15%;
       {% elif ch_mode == 'froid' %}
@@ -1183,10 +1232,8 @@ S_theme:
     }
     {% endif %}
 
-    {% if ch_mode == 'chauffe' %}
-    /* Chauffe : volutes d'air chaud qui montent en ondulant (comme l'air
-       au-dessus d'un radiateur), rayonnement qui respire depuis le bas,
-       particules d'air chaud qui montent et s'évanouissent. */
+    {% if ch_mode in ['chauffe', 'eco-chauffe'] %}
+    /* Chauffe (et chauffe en éco) : rayonnement qui respire depuis le bas */
     @keyframes chauffage-rayonne {
       0%, 100% {
         box-shadow:
@@ -1206,6 +1253,12 @@ S_theme:
     :host(.chauffage) ha-card {
       animation: chauffage-rayonne 4s ease-in-out infinite;
     }
+    {% endif %}
+
+    {% if ch_mode == 'chauffe' %}
+    /* Chauffe : en plus, volutes d'air chaud qui montent en ondulant (comme
+       l'air au-dessus d'un radiateur) et particules d'air chaud qui montent
+       et s'évanouissent. */
     :host(.chauffage) ha-card::before {
       background-image:
         url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.025 0.007' numOctaves='3' seed='5' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 0.62 0 0 0 0 0.2 2.2 0 0 0 -1.1'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>"),
