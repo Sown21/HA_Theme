@@ -1,0 +1,80 @@
+# Alarme virtuelle "Alarme maison" (à ajouter dans configuration.yaml)
+#
+# Pourquoi : l'alarme UniFi Protect (mode Global, avec le matériel d'alarme)
+# crée UN panneau d'alarme PAR PROFIL. Cette alarme les regroupe en une seule :
+#   - armer (Absent / Nuit) : sans code ;
+#   - désarmer : avec code, vérifié par Home Assistant (impossible à contourner
+#     depuis la tablette) -> HA affiche son pavé numérique tout seul.
+# Résultat : alarm_control_panel.alarme_maison, utilisée par la card (alarme.yaml)
+# et utilisable dans les automatisations.
+#
+# Mise en place :
+# 1. Dans secrets.yaml, ajouter le code, OBLIGATOIREMENT entre guillemets :
+#      alarme_code: "0123"
+#    Sans guillemets, un code qui commence par 0 est lu comme un nombre en
+#    octal (0123 devient 83) : le bon code serait alors toujours refusé.
+# 2. Coller le bloc ci-dessous dans configuration.yaml.
+#    S'il y a déjà une ligne "template:", ne pas la répéter : ajouter
+#    seulement le "- alarm_control_panel:" (et tout ce qu'il contient) dessous.
+# 3. Outils de développement -> YAML -> Vérifier la configuration,
+#    puis "Entités de modèle" (recharger).
+#
+# TEST : branché sur l'alarme demo (alarm_control_panel.security, code 1234,
+# armement 5 s). Dans la vraie maison, remplacer les lignes marquées TEST.
+
+template:
+  - alarm_control_panel:
+      - name: Alarme maison
+        unique_id: alarme_maison
+        code_format: number        # pavé numérique
+        code_arm_required: false   # armer sans code
+        # Si un panneau ne répond pas (UniFi injoignable…), l'alarme maison passe
+        # "indisponible" au lieu d'afficher à tort "désarmée".
+        availability: >
+          {{ not ['alarm_control_panel.security', 'alarm_control_panel.security']
+                 | select('is_state', ['unavailable', 'unknown']) | list }}
+          {# TEST : les panneaux des profils Absent et Nuit #}
+        # État de l'alarme maison, à partir des panneaux des profils.
+        # Le plus important gagne : déclenchée > délai d'entrée > armement > armée > désarmée.
+        state: >
+          {% set absent = 'alarm_control_panel.security' %}  {# TEST : panneau du profil Absent #}
+          {% set nuit = 'alarm_control_panel.security' %}    {# TEST : panneau du profil Nuit #}
+          {% set etats = [states(absent), states(nuit)] %}
+          {% if 'triggered' in etats %}triggered
+          {% elif 'pending' in etats %}pending
+          {% elif 'arming' in etats %}arming
+          {% elif states(nuit) == 'armed_night'
+                  or (nuit != absent and states(nuit).startswith('armed')) %}armed_night
+          {% elif states(absent).startswith('armed') %}armed_away
+          {% else %}disarmed
+          {% endif %}
+        arm_away:
+          - action: alarm_control_panel.alarm_arm_away
+            target:
+              entity_id: alarm_control_panel.security   # TEST : panneau du profil Absent
+            data:
+              code: "1234"   # TEST : la demo exige son code. UniFi : supprimer ces 2 lignes
+        arm_night:
+          # TEST : la demo a un mode nuit. UniFi : alarm_arm_away sur le panneau du profil Nuit
+          - action: alarm_control_panel.alarm_arm_night
+            target:
+              entity_id: alarm_control_panel.security   # TEST : panneau du profil Nuit
+            data:
+              code: "1234"   # TEST : supprimer ces 2 lignes avec UniFi
+        disarm:
+          # Le code tapé arrive dans "code" : s'il est faux, rien n'est désarmé et
+          # "Code incorrect" s'affiche. (Un simple "stop" avec erreur serait avalé
+          # par HA sans rien afficher : on provoque donc volontairement une erreur
+          # de calcul, elle, remontée jusqu'à l'écran.)
+          - variables:
+              bon_code: !secret alarme_code
+          - if: "{{ code | string != bon_code | string }}"
+            then:
+              - variables:
+                  erreur: "{{ 'Code incorrect' | int }}"
+          - action: alarm_control_panel.alarm_disarm
+            target:
+              entity_id:
+                - alarm_control_panel.security   # TEST : panneaux des profils Absent ET Nuit
+            data:
+              code: "1234"   # TEST : supprimer ces 2 lignes avec UniFi

@@ -24,7 +24,8 @@
 #                jours restants, lumières (9 pièces + tout éteindre)
 #   x  420-830 : caméras (1 grande + 5 miniatures), 2 aspirateurs, tous les volets,
 #                sélecteur de volet + le volet choisi
-#   x  840-1250: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur)
+#   x  840-1250: climat, 5 splits + radiateur (2 par ligne), contrôle global (pleine largeur),
+#                alarme (pleine largeur, en bas)
 # Repères : colonnes 1 / 22 (col. 1), 43 / 64 (col. 2), 85 / 106 (col. 3) ; span 41 = 410 px,
 # span 20 = 200 px. Lignes : y = (ligne - 1) x 10.
 # Pas de responsive : le téléphone aura sa propre vue (plus tard).
@@ -654,6 +655,28 @@ views:
             froid: [height: 42px, overflow: visible]
             eco: [height: 42px, overflow: visible]
             eteindre: [height: 42px, overflow: visible]
+
+      # ===================== Alarme (colonne 3, sous « Toute la maison ») =====================
+      # Alarme virtuelle « Alarme maison » (voir exemples/alarme_maison.yaml) qui regroupe
+      # les profils de l'alarme UniFi. Absent / Nuit : sans code ; Désarmer : HA ouvre
+      # son pavé numérique. Couleurs du thème (classe alarme) : gris désarmée, orange
+      # armement / délai, bleu Absent, violet Nuit, rouge clignotant déclenchée.
+      # 410 x 70 px (y 720-790) : le bas s'aligne sur les colonnes 1 et 2.
+      - type: tile
+        entity: alarm_control_panel.alarme_maison
+        name: Alarme
+        features_position: inline
+        features:
+          - type: alarm-modes
+            modes:
+              - armed_away
+              - armed_night
+              - disarmed
+        view_layout:
+          grid-column: 85 / span 41
+          grid-row: 73 / span 7
+        card_mod:
+          class: alarme
 
       # ===================== Lumières (colonne 1, sous Tempo) =====================
       # Une card (410 x 290) : un bouton par pièce, toujours visible (pas de liste déroulante).

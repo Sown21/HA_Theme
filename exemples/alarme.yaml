@@ -1,0 +1,21 @@
+# Card "Alarme" (tile + boutons Absent / Nuit / Désarmer)
+# Utilise l'alarme virtuelle "Alarme maison" : voir alarme_maison.yaml
+# (armer sans code, désarmer avec code : HA ouvre son pavé numérique).
+# Thème, classe alarme :
+#   - désarmée : gris
+#   - armement en cours / délai d'entrée : orange qui respire
+#   - armée Absent : bleu ; armée Nuit : violet
+#   - déclenchée : rouge, bordure et lueur qui clignotent
+
+type: tile
+entity: alarm_control_panel.alarme_maison
+name: Alarme
+features_position: inline
+features:
+  - type: alarm-modes
+    modes:
+      - armed_away
+      - armed_night
+      - disarmed
+card_mod:
+  class: alarme

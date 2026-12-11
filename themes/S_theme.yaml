@@ -1064,6 +1064,79 @@ S_theme:
       font-weight: 500;
     }
 
+    /* ===== Alarme (card tile d'un alarm_control_panel) ===== */
+    {# États standard : disarmed, arming (délai de sortie), pending (délai
+       d'entrée), armed_away / _home / _night / _vacation / _custom_bypass,
+       disarming, triggered. Rouge réservé au déclenchement : jamais
+       confondu avec "armée". #}
+    {% set al_attente = etat in ['arming', 'pending', 'disarming'] %}
+    :host(.alarme) ha-card {
+      {% if etat == 'triggered' %}
+        --alarme-color: var(--theme-red);    --alarme-intensite: 40%;
+      {% elif al_attente %}
+        --alarme-color: var(--theme-orange); --alarme-intensite: 25%;
+      {% elif etat == 'armed_night' %}
+        --alarme-color: var(--theme-purple); --alarme-intensite: 25%;
+      {% elif etat.startswith('armed') %}
+        --alarme-color: var(--theme-blue);   --alarme-intensite: 25%;
+      {% else %}
+        --alarme-color: var(--secondary-text-color); --alarme-intensite: 0%;
+      {% endif %}
+      --tile-color: var(--alarme-color) !important;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        linear-gradient(145deg,
+          color-mix(in srgb, var(--alarme-color) var(--alarme-intensite), transparent),
+          transparent 70%),
+        var(--ha-card-background);
+      border-color: color-mix(in srgb, var(--alarme-color) 45%, transparent);
+      transition: border-color 0.6s ease, box-shadow 0.6s ease, scale 0.2s ease-out;
+    }
+    {% if al_attente %}
+    /* Armement / délai d'entrée : la lueur orange respire (compte à rebours) */
+    @keyframes alarme-attente {
+      0%, 100% { box-shadow: 0 0 6px  color-mix(in srgb, var(--alarme-color) 15%, transparent); }
+      50%      { box-shadow: 0 0 22px color-mix(in srgb, var(--alarme-color) 45%, transparent); }
+    }
+    :host(.alarme) ha-card {
+      animation: alarme-attente {{ '1s' if etat == 'pending' else '2s' }} ease-in-out infinite;
+    }
+    {% elif etat == 'triggered' %}
+    /* Déclenchée : bordure, lueur et fond rouges qui clignotent, impossible à rater */
+    @keyframes alarme-declenchee {
+      0%, 100% {
+        border-color: color-mix(in srgb, var(--alarme-color) 40%, transparent);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--alarme-color) 20%, transparent),
+                    inset 0 0 0 999px color-mix(in srgb, var(--alarme-color) 0%, transparent);
+      }
+      50% {
+        border-color: var(--alarme-color);
+        box-shadow: 0 0 28px color-mix(in srgb, var(--alarme-color) 60%, transparent),
+                    inset 0 0 0 999px color-mix(in srgb, var(--alarme-color) 18%, transparent);
+      }
+    }
+    :host(.alarme) ha-card {
+      animation: alarme-declenchee 0.8s ease-in-out infinite;
+    }
+    {% elif etat.startswith('armed') %}
+    /* Armée : lueur fixe et discrète (protégée, au calme) */
+    :host(.alarme) ha-card {
+      box-shadow: 0 0 16px color-mix(in srgb, var(--alarme-color) 22%, transparent);
+    }
+    {% endif %}
+    @media (prefers-reduced-motion: reduce) {
+      :host(.alarme) ha-card {
+        animation: none;
+        {% if etat == 'triggered' %}
+        /* sans clignotement, la card déclenchée reste rouge vif */
+        border-color: var(--alarme-color);
+        box-shadow: 0 0 24px color-mix(in srgb, var(--alarme-color) 50%, transparent);
+        {% endif %}
+      }
+    }
+
     /* ===== Volet (card tile d'un cover) ===== */
     {# Position : 0 = fermé, 100 = ouvert.
        Volet sans position (simple montée/descente) : déduite de l'état. #}

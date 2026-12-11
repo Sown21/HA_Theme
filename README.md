@@ -44,6 +44,7 @@ card_mod:
 | `aspirateur-carte` | picture-entity (plan) | intégration du plan dans le thème |
 | `volet` | tile (cover) | lames selon la position, défilement en mouvement, lumière du jour (reflet violet la nuit) |
 | `chauffage` | tile (climate) | air chaud qui monte quand ça chauffe, éco vert (préréglage éco ou consigne ≤ 17 °C), clim givrée |
+| `alarme` | tile (alarm_control_panel) | gris désarmée, orange armement / délai, bleu Absent, violet Nuit, rouge clignotant déclenchée (voir [Alarme](#alarme)) |
 
 Des exemples complets sont dans le dossier [`exemples/`](exemples/).
 
@@ -51,7 +52,7 @@ Des exemples complets sont dans le dossier [`exemples/`](exemples/).
 
 [`exemples/dashboard.yaml`](exemples/dashboard.yaml) : une seule page pour
 tablette (1280 × 800), en 3 colonnes. Météo, Tempo, production solaire,
-lumières, caméras, aspirateurs, volets, climat et chauffage / clim.
+lumières, caméras, aspirateurs, volets, climat, chauffage / clim et alarme.
 
 À coller dans : tableau de bord → ⋮ → **Modifier** → ⋮ → **Éditeur de
 configuration brute** (remplace tout).
@@ -110,3 +111,30 @@ Les animations respectent le réglage système « réduire les animations ».
 Pour tester un état sans attendre la bonne météo : *Outils de développement →
 États*, choisir l'entité `weather`, modifier l'état (et l'attribut
 `temperature` pour le gel), puis « Définir l'état ».
+
+## Alarme
+
+Pensée pour l'alarme UniFi Protect avec matériel d'alarme (mode Global), qui
+crée un panneau d'alarme **par profil**. L'alarme virtuelle
+[`exemples/alarme_maison.yaml`](exemples/alarme_maison.yaml) les regroupe en
+une seule, `alarm_control_panel.alarme_maison` :
+
+- armer (Absent / Nuit) sans code, désarmer **avec code**, vérifié par
+  Home Assistant (pavé numérique affiché automatiquement) ;
+- passe « indisponible » si un panneau ne répond pas, au lieu d'afficher à
+  tort « désarmée ».
+
+Mise en place :
+
+1. Dans `secrets.yaml` : `alarme_code: "0123"` (votre code, **obligatoirement
+   entre guillemets** : sans eux, un code qui commence par 0 est lu en octal,
+   `0123` devient 83, et le bon code est toujours refusé).
+2. Copier le contenu d'`alarme_maison.yaml` dans `configuration.yaml`
+   (s'il y a déjà une ligne `template:`, ne pas la répéter).
+3. *Outils de développement → YAML* : vérifier la configuration, puis
+   recharger les « Entités de modèle ».
+4. La card : [`exemples/alarme.yaml`](exemples/alarme.yaml).
+
+Les lignes marquées `TEST` utilisent l'alarme de la démo
+(`alarm_control_panel.security`, code 1234) : remplacez-les par les panneaux
+de vos profils UniFi.
